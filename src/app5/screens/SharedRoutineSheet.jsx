@@ -49,7 +49,7 @@ import React from 'react';
 import {
   useStore5, clearPendingShare, clearShareError, hideShareSheet, showShareSheet,
   createRoutine, routineItemsForSave, addItemsToToday, routineToLink, repeatLabel,
-  anySheetOpen, routineMeta,
+  anySheetOpen, routineMeta, openSchedule,
 } from '../store5.js';
 import { isStandalone, isIOS } from '../../lib/installPrompt.js';
 
@@ -72,7 +72,7 @@ export default function SharedRoutineSheet() {
   // so the acknowledgement cannot live in the share itself. Unlike the .md draft
   // (AddSheet), there is no surrounding sheet left to print "Saved …" into, so
   // this holds it for one beat.
-  // { kind: 'routine', name } | { kind: 'today', count }
+  // { kind: 'routine', id, name, existing } | { kind: 'today', count }
   const [ack, setAck] = React.useState(null);
   const pending = S.pendingShare;
   // Rebuilt rather than remembered: the URL the link arrived on was stripped
@@ -103,14 +103,26 @@ export default function SharedRoutineSheet() {
       : ack.existing ? `“${ack.name}” is already in your Routines` : `Saved “${ack.name}” to your Routines`;
     const body = ack.kind === 'today'
       ? 'They are on your Stack now, each on the day and time it was sent for.'
-      : 'Find it under Library → Routines, and drop it onto any day.';
+      : 'Pick a day now or come back to Library → Routines later.';
     return (
       <div style={{ position: 'absolute', inset: 0, zIndex: 45, display: 'flex', alignItems: 'flex-end' }}>
         <div onClick={() => setAck(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(30,38,52,.35)', animation: 'ppwFade .3s ease both' }} />
-        <div role="status" style={{ position: 'relative', margin: '0 14px calc(96px + env(safe-area-inset-bottom, 0px))', width: '100%', borderRadius: 26, padding: '20px 20px 16px', background: 'var(--surface-strong)', backdropFilter: 'var(--blur-heavy)', WebkitBackdropFilter: 'var(--blur-heavy)', border: '1px solid var(--rim)', boxShadow: 'var(--elev-hi)', animation: 'ppwSheetIn .45s cubic-bezier(.3,1.36,.4,1) both' }}>
-          <div style={{ fontSize: 17, fontWeight: 600, letterSpacing: '-.01em', textShadow: 'var(--emboss)' }}>{title}</div>
-          <p style={{ margin: '8px 0 0', fontSize: 13.5, lineHeight: 1.5, color: 'var(--dim)' }}>{body}</p>
-          <button onClick={() => setAck(null)} style={{ ...btnPrimary, marginTop: 16 }}>Done</button>
+        <div style={{ position: 'relative', margin: '0 14px calc(96px + env(safe-area-inset-bottom, 0px))', width: '100%', minWidth: 0, maxHeight: 'calc(100% - 116px - env(safe-area-inset-bottom, 0px))', overflowY: 'auto', overflowWrap: 'anywhere', borderRadius: 26, padding: '20px 20px 16px', background: 'var(--surface-strong)', backdropFilter: 'var(--blur-heavy)', WebkitBackdropFilter: 'var(--blur-heavy)', border: '1px solid var(--rim)', boxShadow: 'var(--elev-hi)', animation: 'ppwSheetIn .45s cubic-bezier(.3,1.36,.4,1) both' }}>
+          <div role="status">
+            <div style={{ fontSize: 18, lineHeight: 1.35, fontWeight: 600, letterSpacing: '.015em', textShadow: 'var(--emboss)' }}>{title}</div>
+            <p style={{ margin: '8px 0 0', fontSize: 14, letterSpacing: '.012em', lineHeight: 1.5, color: 'var(--ink)' }}>{body}</p>
+          </div>
+          {ack.kind === 'routine' && (
+            <button onClick={() => {
+              openSchedule({ type: 'routine', id: ack.id, name: ack.name });
+              setAck(null);
+            }} style={{ ...btnPrimary, marginTop: 16, letterSpacing: '.025em', background: '#b9eee2', color: '#112b34', textShadow: 'none', fontWeight: 700 }}>
+              Choose a day
+            </button>
+          )}
+          <button onClick={() => setAck(null)} style={ack.kind === 'routine'
+            ? { ...btnQuiet, color: 'var(--ink)', width: '100%', marginTop: 8, letterSpacing: '.025em' }
+            : { ...btnPrimary, marginTop: 16 }}>Done</button>
         </div>
       </div>
     );
@@ -181,7 +193,7 @@ export default function SharedRoutineSheet() {
         : 'This device could not save the routine. Check browser storage and try again.');
       return;
     }
-    if (r) { setAck({ kind: 'routine', name: r.name || pending.name, existing: r.existing }); clearPendingShare(); return; }
+    if (r) { setAck({ kind: 'routine', id: r.id, name: r.name || pending.name, existing: r.existing }); clearPendingShare(); return; }
     // null = the store refused it and has already raised the reason, which the
     // GateNotice renders above this sheet. Keep the programme on screen so it is
     // still here once that card is dismissed.

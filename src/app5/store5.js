@@ -564,21 +564,29 @@ export function getState() { return state; }
 
 export function save(k, v) { lsWrite(k, String(v)); }
 
-// consolidated, debounced stacks write; completed-history pruned to 60 days
+// A normal stack edit must not discard the rest of an existing calendar.
 let _saveT = null;
-function writeStacks() {
+function writeStacks(deck = state.deckItems) {
+  if (isDemo()) return false;
   try {
-    const today = todayKey();
-    const db = {};
-    Object.keys(state.doneByDate).forEach((k) => {
-      const d = dayDiff(today, k);
-      if (d <= 60 && d > -400) db[k] = state.doneByDate[k];
-    });
-    lsWrite('stacks', JSON.stringify({
-      d: state.deckItems.filter((x) => !x.local), db, ss: state.suppSel, ip: state.importedProtos,
+    // Keep fields written by older or newer clients. Read this envelope at
+    // write time so a second tab can add an extension while the timer waits.
+    // An unreadable or unfamiliar envelope must not be replaced by defaults.
+    const raw = localStorage.getItem(LS('stacks'));
+    const prior = raw === null ? {} : JSON.parse(raw);
+    if (!prior || typeof prior !== 'object' || Array.isArray(prior)) return false;
+    // Undo leaves the date's own array empty. Keep it empty, along with
+    // untouched dates from older versions and additions by another tab.
+    if (prior.db != null && (typeof prior.db !== 'object' || Array.isArray(prior.db))) return false;
+    const db = { ...prior.db, ...state.doneByDate };
+    const saved = lsWrite('stacks', JSON.stringify({
+      ...prior,
+      d: deck.filter((x) => !x.local), db, ss: state.suppSel, ip: state.importedProtos,
     }));
-    ['deckItems', 'doneByDate', 'suppSel', 'importedProtos'].forEach((k) => lsDrop(k));
-  } catch {}
+    if (!saved) return false;
+    // The consolidated record takes precedence. Leave legacy stores intact.
+    return true;
+  } catch { return false; }
 }
 export function saveStacks() {
   if (_saveT) clearTimeout(_saveT);
@@ -1809,7 +1817,7 @@ export function addItemsToToday(items) {
 // rruleFor() returns null for 'once', the "add to phone calendar" export then
 // produced an alarm that fired once: every reminder past day one did not exist.
 // Items with no offset and no repeat land exactly as they did before.
-export function applyRoutineToDate(routineId, dateKey) {
+export function applyRoutineToDate(routineId, dateKey, persistNow = false) {
   const r = state.routines.find((x) => x.id === routineId);
   if (!r) return { ok: false };
   if (premiumGated()) { setState({ premiumUpsell: 'Routines are part of Premium — bundle stacks and drop them onto any day in one tap.' }); return { upsell: true }; }
@@ -1840,8 +1848,13 @@ export function applyRoutineToDate(routineId, dateKey) {
       repeat: repeat || 'once',
     };
   });
-  setState({ deckItems: [...state.deckItems, ...added], lastAddedId: added.length ? added[added.length - 1].id : state.lastAddedId });
-  saveStacks();
+  const deckItems = [...state.deckItems, ...added];
+  // The day picker confirms the change immediately. A failed write must
+  // leave both the day and the saved routine available for another try.
+  const immediate = persistNow && !isDemo();
+  if (immediate && !writeStacks(deckItems)) return { ok: false, storageError: true };
+  setState({ deckItems, lastAddedId: added.length ? added[added.length - 1].id : state.lastAddedId });
+  if (!immediate) saveStacks();
   return { ok: true, count: added.length };
 }
 
