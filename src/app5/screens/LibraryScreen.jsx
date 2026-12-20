@@ -180,7 +180,7 @@ function RoutineBuilder({ query = '' }) {
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textShadow: 'var(--emboss)' }}>{r.name}</div>
+                <div style={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.3, whiteSpace: 'normal', overflowWrap: 'anywhere', textShadow: 'var(--emboss)' }}>{r.name}</div>
                 <div style={{ marginTop: 2, fontSize: 12.5, color: 'var(--dim)' }}>{r.items.length} stack{r.items.length === 1 ? '' : 's'} · tap to open &amp; edit</div>
               </div>
               {/* Vic item 2 — schedule the whole routine onto a chosen day */}

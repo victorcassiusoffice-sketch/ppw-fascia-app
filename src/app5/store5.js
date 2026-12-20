@@ -40,7 +40,10 @@ const LS = (k) => 'ppw5.' + k;
 //
 // isDemo() is read per write, not captured once, because this module is imported
 // before anything has had a chance to read a URL.
-function lsWrite(k, v) { if (isDemo()) return; try { localStorage.setItem(LS(k), v); } catch {} }
+function lsWrite(k, v) {
+  if (isDemo()) return false;
+  try { localStorage.setItem(LS(k), v); return true; } catch { return false; }
+}
 function lsDrop(k) { if (isDemo()) return; try { localStorage.removeItem(LS(k)); } catch {} }
 
 // ── routine meta: author, the issue it addresses, a version (2026-11-03) ──
@@ -763,7 +766,7 @@ export function saveRoutines(list) {
   setState({ routines: list });
   lsWrite('routines', JSON.stringify(list));
 }
-export function createRoutine(name, items, meta) {
+export function createRoutine(name, items, meta, received = false) {
   // G1 (2026-07-28): the store enforces this, not just the UI. LibraryScreen hides
   // the builder from free users, but hiding a button is not a paywall — anything
   // that can reach this function (a stale view, a future caller, the console) was
@@ -777,6 +780,23 @@ export function createRoutine(name, items, meta) {
   // still says "From Victor · version 2" a month later, and so sharing it on
   // carries the same three fields. Absent for a routine built by hand.
   const r = { id: 'rt' + Date.now().toString(36), name: String(name).trim(), items, ...routineMeta(meta) };
+  if (received && !isDemo()) {
+    // A second visit must not duplicate the same programme. Preserve a
+    // changed schedule, order, version or author as a distinct import.
+    const signature = entry => JSON.stringify([entry.name, entry.items, routineMeta(entry)]);
+    let stored;
+    try { stored = JSON.parse(localStorage.getItem(LS('routines')) ?? '[]'); }
+    catch { return { problem: 'storage' }; }
+    if (!Array.isArray(stored) || JSON.stringify(stored) !== JSON.stringify(state.routines))
+      return { problem: 'changed' };
+    const incoming = signature(r);
+    const existing = stored.find(entry => entry && signature(entry) === incoming);
+    if (existing) return { ...existing, existing: true };
+    const next = [...state.routines, r];
+    if (!lsWrite('routines', JSON.stringify(next))) return { problem: 'storage' };
+    setState({ routines: next });
+    return r;
+  }
   saveRoutines([...state.routines, r]);
   return r;
 }

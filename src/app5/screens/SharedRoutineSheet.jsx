@@ -100,7 +100,7 @@ export default function SharedRoutineSheet() {
   if (!pending && ack) {
     const title = ack.kind === 'today'
       ? `${ack.count} stack${ack.count === 1 ? '' : 's'} added to today`
-      : `Saved “${ack.name}” to your Routines`;
+      : ack.existing ? `“${ack.name}” is already in your Routines` : `Saved “${ack.name}” to your Routines`;
     const body = ack.kind === 'today'
       ? 'They are on your Stack now, each on the day and time it was sent for.'
       : 'Find it under Library → Routines, and drop it onto any day.';
@@ -174,8 +174,14 @@ export default function SharedRoutineSheet() {
     // came back as day 0 the next time it was shared (naming law in store5.js).
     // routineMeta(pending): who sent it, what it is for and which version — kept
     // on the saved routine (format v2, 2026-11-03), absent for a v1 link.
-    const r = createRoutine(pending.name, routineItemsForSave(items), routineMeta(pending));
-    if (r) { setAck({ kind: 'routine', name: r.name || pending.name }); clearPendingShare(); return; }
+    const r = createRoutine(pending.name, routineItemsForSave(items), routineMeta(pending), true);
+    if (r?.problem) {
+      setMsg(r.problem === 'changed'
+        ? 'Your library changed in another tab. Reload before saving this routine.'
+        : 'This device could not save the routine. Check browser storage and try again.');
+      return;
+    }
+    if (r) { setAck({ kind: 'routine', name: r.name || pending.name, existing: r.existing }); clearPendingShare(); return; }
     // null = the store refused it and has already raised the reason, which the
     // GateNotice renders above this sheet. Keep the programme on screen so it is
     // still here once that card is dismissed.
