@@ -10,6 +10,7 @@ import { SOFT, BGS, bgUrl } from '../theme5.js';
 import { useStore5, setTheme, setState, openTerms, setSounds, setReminders, setAutoplay, setA11y, openJournal, setHintsOff, setFasting, FAST_PRESETS, addHoursHM, fastWindowHours, openQuitSetup } from '../store5.js';
 import { QUEST_IDS, doneCountOf } from '../coach/quests5.js';
 import MembershipCard from './MembershipCard.jsx';
+import Doors from '../connect/Doors.jsx';
 import { InstallAppCard } from './InstallAppCard.jsx';
 
 // glass pill toggle (the prototype's 60×34 switch)
@@ -48,6 +49,7 @@ export default function SettingsScreen() {
     <div style={{ position: 'absolute', inset: 0, overflowY: 'auto', padding: '28px 20px 140px', animation: 'ppwScreenIn .38s cubic-bezier(.26,1,.4,1)' }}>
       <h1 style={{ margin: 0, fontSize: 30, fontWeight: 600, letterSpacing: '-.02em', textShadow: 'var(--emboss)' }}>Settings</h1>
 
+      <Doors />
       <Eyebrow>Appearance</Eyebrow>
       <div style={{ marginTop: 12, borderRadius: 24, background: 'var(--surface)', backdropFilter: 'var(--blur)', WebkitBackdropFilter: 'var(--blur)', border: '1px solid var(--rim)', boxShadow: 'var(--elev)', overflow: 'hidden' }}>
         <div data-tour="set-theme" style={{ padding: '16px 18px' }}>

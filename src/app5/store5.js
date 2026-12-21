@@ -788,6 +788,8 @@ export function createRoutine(name, items, meta, received = false) {
   // still says "From Victor · version 2" a month later, and so sharing it on
   // carries the same three fields. Absent for a routine built by hand.
   const r = { id: 'rt' + Date.now().toString(36), name: String(name).trim(), items, ...routineMeta(meta) };
+  // Multiple routine packets can arrive during the same millisecond.
+  while (state.routines.some(entry => entry?.id === r.id)) r.id = uid('rt');
   if (received && !isDemo()) {
     // A second visit must not duplicate the same programme. Preserve a
     // changed schedule, order, version or author as a distinct import.
@@ -2616,7 +2618,7 @@ export function anySheetOpen(s = state) {
   // on top of somebody deciding to stop smoking.
   // videoFor (2026-10-17): the "Add a video or link" sheet, same rule.
   // studioOpen (2026-11-03): the practitioner's Studio sheet, same rule.
-  return !!(s.aiOpen || s.addOpen || s.termsOpen || s.accountOpen || s.completedOpen ||
+  return !!(s.connectTab || s.aiOpen || s.addOpen || s.termsOpen || s.accountOpen || s.completedOpen ||
             s.playerItem || s.scheduleTarget || s.repeatId || s.editId || s.premiumUpsell ||
             s.quitOpen || s.videoFor || s.studioOpen || shareSheetUp(s) || !s.onboarded);
 }

@@ -487,6 +487,7 @@ function ProtocolRow({ p }) {
   if (boot.stackTab === 'routines' && premiumGated(boot)) setTab('media');
 }
 
+import Doors from '../connect/Doors.jsx';
 export default function LibraryScreen() {
   const S = useStore5();
   React.useEffect(() => { loadProtocols(); }, []); // item 1 — pull the bundled manifest
@@ -580,6 +581,7 @@ export default function LibraryScreen() {
       {/* premiumGated(S), not !S.premium: the builder WRITES routines, and the
           store refuses that write for a gated user anyway (createRoutine, G1), so
           both have to answer the same question or the button would be a trap. */}
+      {S.stackTab === 'routines' && <Doors />}
       {S.stackTab === 'routines' && !premiumGated(S) && <RoutineBuilder query={query} />}
 
       {/* Media — list + add to stack */}

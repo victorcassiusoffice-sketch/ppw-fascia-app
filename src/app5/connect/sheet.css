@@ -1,0 +1,40 @@
+.ls-connect{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;z-index:46;background:radial-gradient(ellipse at 90% 0,#204846 0%,transparent 44%),#081719;color:#f6f8f6;letter-spacing:.014em;text-align:left;font:15px/1.48 system-ui,sans-serif;color-scheme:dark;scroll-padding-top:68px}
+.ls-connect *{box-sizing:border-box;letter-spacing:inherit}
+.ls-connect .connectHead,.ls-connect .connectBody{max-width:610px;margin:auto;padding:0 clamp(15px,5vw,28px)}
+.ls-connect .connectHead{display:flex;align-items:center;justify-content:space-between;padding-top:max(10px,env(safe-area-inset-top));padding-bottom:10px}
+.ls-connect .connectHead strong{font-weight:560;letter-spacing:.1em}
+.ls-connect .connectBody{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+.ls-connect small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.15em;color:#9eebda;margin:25px 0 9px}
+.ls-connect h2{font-size:clamp(27px,6vw,38px);line-height:1.11;font-weight:440;max-width:19ch;margin:0 0 16px;text-wrap:balance}
+.ls-connect h3{font-size:18px;font-weight:520;margin:20px 0 10px}
+.ls-connect p,.ls-connect details{color:#c1d3d2;margin:12px 0;line-height:1.55;overflow-wrap:anywhere}
+.ls-connect label{display:block;font-size:14px;color:#e3efed;margin-top:14px;min-width:0}
+.ls-connect :is(input:not([type=checkbox]),textarea,select){font:inherit;font-size:16px;width:100%;min-width:0;max-width:100%;display:block;background:#061416;color:#f7fbfb;outline-offset:2px;border:1px solid #42615e;border-radius:13px;padding:12px 11px;min-height:46px;margin-top:6px;overflow-wrap:anywhere}
+.ls-connect input[type=time]{appearance:none}
+.ls-connect textarea{resize:vertical}
+.ls-connect button,.ls-door{font:inherit;cursor:pointer;min-height:44px;padding:9px 14px;border-radius:22px;border:1px solid #587675;background:transparent;color:#e3f5f4;width:100%;margin-top:12px;font-weight:520;line-height:1.32}
+.ls-connect button:disabled,.ls-door:disabled{opacity:.5;cursor:default}
+.ls-connect .connectHead button{width:auto;margin:0}
+.ls-connect .duo,.ls-connect .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.ls-connect .choices button{margin-top:7px;font-size:14px;padding:9px 10px}
+.ls-connect button[aria-pressed=true],.ls-connect .go,.ls-door{border-color:transparent;background:#a3efdd;color:#092421}
+.ls-connect .go{min-height:51px;border-radius:28px}
+.ls-connect .soft{border-color:#acddce;color:#baefdf}
+.ls-connect nav{display:flex;align-items:center;gap:6px;border-block:1px solid #d1fffd24;padding:9px 0;margin:0 0 22px}
+.ls-connect nav button{margin:0;border-color:transparent;font-size:14px;padding:6px;white-space:nowrap}
+.ls-connect [role=status],.ls-connect [role=alert],.ls-connect .caution{color:#ffd8a3;margin-top:14px}
+.ls-connect summary{cursor:pointer;color:#b7ecdf;padding:12px 0}
+.ls-connect label.consent{display:flex;gap:11px;align-items:flex-start;line-height:1.5;padding-block:5px}
+.ls-connect input[type=checkbox]{width:20px;height:20px;flex:none;margin-top:2px;accent-color:#9ee8d2}
+.ls-connect .timeline{list-style:none;padding:0;margin:20px 0}
+.ls-connect .timeline li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:15px 0;border-top:1px solid #d1fffd26;overflow-wrap:anywhere}
+.ls-connect time{color:#ffd495;font-variant-numeric:tabular-nums}
+.ls-connect .timeline span{display:block;color:#a0bab7;font-size:13px;margin-top:4px}
+.ls-connect .received{background:#11292b;border-radius:20px;padding:10px 18px 18px;margin:15px 0;overflow-wrap:anywhere}
+.ls-connect a{display:inline-block;color:#a3efdd;padding:9px 0}
+.ls-connect .checkCode{display:block;font-size:30px;letter-spacing:.12em;text-align:center;color:#ffe0ac;margin:20px 0;font-variant-numeric:tabular-nums}
+.ls-connect :focus-visible,.ls-door:focus-visible{outline:2px solid #ffd695;outline-offset:3px}
+.ls-entry{margin:16px 0;display:flex;flex-wrap:wrap;gap:8px}
+.ls-entry .ls-door{flex:auto;width:auto;margin:0;font-size:14px}
+.ls-entry .ls-door:not(:first-child){background:var(--surface);color:var(--ink);border-color:var(--hairline)}
+@media(prefers-reduced-motion:no-preference){.ls-connect .timeline li{animation:ls-appear .35s ease-out both}@keyframes ls-appear{from{opacity:.1;transform:translateY(4px)}}}

@@ -11,6 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 import React from 'react';
+import ConnectSheet from './connect/ConnectSheet.jsx';
 import './app5.css'; // the prototype's keyframes — required for all ppw* animations
 import { themeVars, parseVars, THUMBS, logoUrl } from './theme5.js';
 import SettingsScreen from './screens/SettingsScreen.jsx';
@@ -1078,6 +1079,7 @@ export default function App5() {
         <MediaViewer />
         <SchedulePicker />
         <AiBridgeSheet />
+        <ConnectSheet />
         {/* z46: above the AI sheet (45), so step 4's "add a video" opens on top
             of it and closes back to it; below the gate notice (47). */}
         <VideoPicker />

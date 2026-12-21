@@ -141,6 +141,21 @@ Then build everything around those. Nothing lands while I am asleep or at work
 unless I told you it could, and anything that needs to sit with a meal goes inside
 the hours I actually eat.
 
+If I want a workplace routine, ask which task repeats most, when I can pause
+safely and whether I prefer to watch, sit or stand. Use only agreed breaks.
+Keep driving, machinery, patient care and other active duties free of prompts.
+For a night shift, put after-midnight activities on the following calendar day.
+Do not turn a workday reminder into a daily reminder that runs on days off.
+Compare one ordinary movement with an imagined small change. Let me choose
+what to notice and what I want to repeat. Include a practical question for the
+next shift, such as who can cover a break. Allow a quiet or observation-only
+option. Use my own words for reflection without assuming any belief.
+Keep a care appointment at its agreed time. A neutral reminder to check my
+own instructions is enough. Never infer a condition, dose, treatment, provider
+or review date. Do not request names, patient records or clinical notes.
+A memory activity is optional and unscored. Check food preferences separately.
+Offer a text alternative if an audio or video would overrun the break.
+
 STEP 3 — Reply with a short plain-English summary (5 lines max), then ONE code
 block, and NOTHING after it. Do not repeat this example back to me. Do not add
 a second block.

@@ -469,6 +469,7 @@ export default function OnboardingScreen() {
               <button onClick={openTerms} style={{ marginTop: 8, background: 'none', border: 'none', padding: '4px 0', minHeight: 34, color: 'var(--accent)', fontSize: 12.5, fontWeight: 700 }}>Read the full terms</button>
             </div>
 
+            {!S.pendingShare && <button className="ls-door" onClick={() => S.termsOk ? setState({connectTab:'plan'}) : nudgeConsent()} aria-disabled={!S.termsOk}>Plan around my shift</button>}
             <button onClick={() => (S.termsOk ? startWithAi() : nudgeConsent())} aria-disabled={!S.termsOk}
               style={{ marginTop: 18, width: '100%', height: 52, borderRadius: 16, border: '1px solid var(--acc-rim)', background: 'var(--acc-surf)', color: 'var(--acc-ink)', fontWeight: 700, fontSize: 14.5, textShadow: 'var(--label-shadow)', boxShadow: 'var(--acc-glow)', opacity: S.termsOk ? 1 : .45 }}>
               Start by talking to my AI
