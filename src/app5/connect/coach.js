@@ -6,7 +6,7 @@ const training = {
   travel:'driver driving fleet truck taxi bus deliveries delivery parked courier commute chauffeur conduire camion route conduite livraison',
   ward:'care nursing nurse healthcare hospital rounds patients ward clinic handover shift clinical medecin infirmiere hopital soins garde',
 }
-export const roles = {desk:'Desk or screen',service:'On my feet',site:'Site or workshop',travel:'Driving',ward:'Caring for others',other:'Something else'}
+export const roles = {desk:'Desk or screen',service:'On my feet',site:'Site or workshop',travel:'Driving',ward:'Caring for others',other:'Everyday tasks'}
 const tokens = line => line.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').match(/[a-z]{3,}/g)||[]
 const samples = Object.entries(training).map(([name,line])=>[name,tokens(line)])
 const vocab = new Set(samples.flatMap(([,words])=>words))

@@ -810,10 +810,10 @@ export default function App5() {
     // and the instant `onboarded` flips the share sheet mounts at z45 — then 700ms
     // later this tour mounted at z60 with step 0's target null, i.e. one
     // full-frame 58%-opacity dim across the programme they came for.
-    if (S.aiOpen || S.addOpen || S.termsOpen || S.accountOpen || shareSheetUp(S)) return;
+    if (S.connectTab || S.scheduleTarget || S.aiOpen || S.addOpen || S.termsOpen || S.accountOpen || shareSheetUp(S)) return;
     const t = setTimeout(() => setTourOpen(true), 700);     // let the screen settle
     return () => clearTimeout(t);
-  }, [S.onboarded, S.aiOpen, S.addOpen, S.termsOpen, S.accountOpen, S.pendingShare, S.shareError, S.shareHidden, S.firstRunChoice]);
+  }, [S.onboarded, S.connectTab, S.scheduleTarget, S.aiOpen, S.addOpen, S.termsOpen, S.accountOpen, S.pendingShare, S.shareError, S.shareHidden, S.firstRunChoice]);
 
   // THE FINALE — the eighth quest lands and the guide says goodbye, once.
   //
@@ -1032,14 +1032,18 @@ export default function App5() {
     // ppwNoScroll (app5.css): `overflow: clip`, so neither the room nor the
     // frame can ever be scrolled — `hidden` still lets a script scroll a box,
     // and one stray scrollIntoView slid the whole phone off the screen.
-    <div className="ppwNoScroll" style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', ...vars, ...(isDesktop ? { gap: 'clamp(40px, 5vw, 84px)', padding: '0 4vw' } : {}), background: 'var(--ground)' }}>
+    <div className="ppwNoScroll" style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', ...vars, ...(isDesktop ? { gap: 'clamp(40px, 5vw, 84px)', padding: '0 4vw' } : {}), background: ((!S.firstRunChoice && !S.onboarded)||S.connectTab) ? '#071417' : 'var(--ground)' }}>
       {isDesktop && (
         <>
           {/* the same luminous ground the frame has inside, at room scale */}
           <div aria-hidden="true" style={{ position: 'absolute', width: '44vw', height: '44vw', left: '-12vw', top: '-16vw', borderRadius: 999, background: 'var(--glow-1)', filter: 'blur(70px)', pointerEvents: 'none', opacity: 'var(--glow-op, 1)' }} />
           <div aria-hidden="true" style={{ position: 'absolute', width: '38vw', height: '38vw', right: '-10vw', bottom: '-14vw', borderRadius: 999, background: 'var(--glow-2)', filter: 'blur(80px)', pointerEvents: 'none', opacity: 'var(--glow-op, 1)' }} />
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'var(--scrim)', pointerEvents: 'none' }} />
-          <DesktopStage S={S} />
+          {((!S.firstRunChoice && !S.onboarded)||S.connectTab) ? <aside className="flow-room">
+            <span className="flow-eyebrow">Peak Performance Wellness</span>
+            <h2>{S.connectTab==='pair'?<>Your routine.<br/><em>Both devices.</em></>:S.connectTab==='care'?<>Your plan.<br/><em>Your pace.</em></>:<>Your day is<br/><em>your practice.</em></>}</h2>
+            <p>{S.connectTab==='pair'?'Keep both devices open. Check the same code appears on each before choosing what to send.':S.connectTab==='care'?'Use the times you agreed with your doctor or therapist. You control what goes into your day.':'From the way you reach for a phone to the pauses between meetings, the things you repeat are part of your training.'}</p>
+          </aside> : <DesktopStage S={S} />}
         </>
       )}
       <div data-easyread={S.a11y.on ? '1' : '0'} className="ppwNoScroll" style={{ position: 'relative', width: 'min(430px, 100vw)', height: isDesktop ? 'min(932px, 92dvh)' : 'min(932px, 100dvh)', borderRadius: 'clamp(0px, calc((100vw - 429px) * 99), 40px)', boxShadow: isDesktop ? '0 60px 140px -40px rgba(15,18,26,.6), 0 0 0 1px rgba(255,255,255,.09)' : '0 40px 120px -30px rgba(20,26,36,.55)', zIndex: 1, fontFamily: "'Nunito', system-ui, sans-serif", fontWeight: 500, color: 'var(--ink, #23262C)', ...vars }}>

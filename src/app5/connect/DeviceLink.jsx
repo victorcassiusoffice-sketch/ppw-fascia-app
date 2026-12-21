@@ -120,7 +120,8 @@ export default function DeviceLink(){
     {available.filter(a=>a.wire).length>12&&<p>For more than 12 routines, use the encrypted file or send them individually.</p>}
     <h3>Send one routine</h3>
     {!available.length?<p>Your library is empty. This screen can still receive routines.</p>:<>
-      <label>Saved routine<select value={chosen} onChange={e=>choose(e.target.value)}><option value="">Choose a routine</option>{available.map(({row,wire})=><option key={row.id} value={row.id} disabled={!wire}>{row.name}{wire?'':' · unavailable'}</option>)}</select></label>
+      <p className="focus-help" id="ls-pick-help">Choose the routine to send. Check the times and links first. The other device can review it before saving.</p>
+      <label>Saved routine<select aria-describedby="ls-pick-help" value={chosen} onChange={e=>choose(e.target.value)}><option value="">Choose a routine</option>{available.map(({row,wire})=><option key={row.id} value={row.id} disabled={!wire}>{row.name}{wire?'':' · unavailable'}</option>)}</select></label>
       {selected?.wire&&<details><summary>Review what will travel</summary>{[selected.row.author,selected.row.goal].filter(Boolean).map((t,i)=><p key={i}>{t}</p>)}{selected.row.items.map((it,i)=><p key={i}>{it.time} {it.title} · {it.repeat||'once'}{it.dayOffset?' · +'+it.dayOffset+' days':''} {it.meta} {it.url}</p>)}</details>}
       <button className="go" disabled={!selected?.wire} onClick={()=>{try{peer.current.send(selected.wire);say('Sent for review. Check the receiving screen.')}catch(e){say(e.message)}}}>Send selected routine</button>
       {available.some(a=>!a.wire)&&<p>Files and routines too large or complex for an exact transfer are unavailable.</p>}

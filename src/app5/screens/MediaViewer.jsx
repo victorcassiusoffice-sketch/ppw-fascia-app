@@ -7,6 +7,7 @@
 // Claude Design's window.claude API, unavailable outside it).
 
 import React from 'react';
+import {filmEmbed} from '../connect/guide.js';
 import { THUMBS } from '../theme5.js';
 import { useStore5, closePlayer, safeUrl, itemHref } from '../store5.js';
 import { fileUrl } from '../files5.js';
@@ -43,7 +44,7 @@ export default function MediaViewer() {
   // Defence in depth: items stored before the safeUrl fix (or hand-edited in
   // localStorage) can still hold a javascript:/data: url. Never render one.
   const safeThumb = safeUrl(it.thumbUrl);
-  const safeEmbed = safeUrl(it.embed);
+  const safeEmbed = filmEmbed(it.url) || safeUrl(it.embed);
   const poster = safeThumb ? `url(${safeThumb})` : (THUMBS[it.thumb] || THUMBS.au);
   const isDoc = it.kind === 'doc';
   const isProtocol = it.kind === 'pdf';

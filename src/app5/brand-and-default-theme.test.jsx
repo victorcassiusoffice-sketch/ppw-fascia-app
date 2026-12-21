@@ -56,47 +56,37 @@ describe('the default colourway is Indigo', () => {
   });
 });
 
-describe('the wordmark is on the first screen', () => {
-  it('renders the logo, named for a screen reader', () => {
+describe('the dark channel mark on the first screen', () => {
+  it('names the brand for assistive technology', () => {
     render(<FirstRunChoice />);
-    const img = screen.getByAltText('PPWellness');
-    expect(img.tagName).toBe('IMG');
-    expect(img.getAttribute('src')).toMatch(/ppw-logo-indigo\.webp$/);
+    const mark=screen.getByAltText('Peak Performance Wellness');
+    expect(mark.getAttribute('src')).toMatch(/brand\/ppwellness\.jpg$/);
+    expect(existsSync('public/brand/ppwellness.jpg')).toBe(true);
   });
-
-  it('follows the colourway, so the screen looks like the app behind it', () => {
-    setState({ soft: 'gloft' });
+  it('preserves the channel artwork across colourways', () => {
+    setState({soft:'gloft'});
     render(<FirstRunChoice />);
-    expect(screen.getByAltText('PPWellness').getAttribute('src')).toMatch(/ppw-logo-gloft\.webp$/);
+    const img=screen.getByAltText('Peak Performance Wellness');
+    expect(img.getAttribute('src')).toMatch(/brand\/ppwellness\.jpg$/);
+    expect(img.style.filter).toBe('');
   });
-
-  it('still offers all three doors alongside it', () => {
+  it('keeps sign-up, sign-in and the guest option', () => {
     render(<FirstRunChoice />);
-    expect(screen.getByText('Create an account')).toBeTruthy();
-    expect(screen.getByText('I already have one')).toBeTruthy();
-    expect(screen.getByText('Look around first')).toBeTruthy();
+    for (const label of ['Create an account','I already have one','Look around first']) expect(screen.getByText(label)).toBeTruthy();
   });
-
-  // Vic, 2026-08-11: "it sits LEFT and unstyled. Centred, inside a soft-edge
-  // neumorphism square, matching the app's soft design language."
-  it('sits centred in a soft-edge square, not flush left', () => {
+  it('keeps the channel avatar small and square in the welcome header', () => {
     render(<FirstRunChoice />);
-    const tile = screen.getByAltText('PPWellness').parentElement;
-    expect(tile.style.alignSelf).toBe('center');
-    expect(tile.style.aspectRatio).toBe('1 / 1');
-    expect(parseInt(tile.style.borderRadius, 10)).toBeGreaterThanOrEqual(24);
+    const mark=screen.getByAltText('Peak Performance Wellness');
+    expect(mark.closest('header')).toBeTruthy();
+    expect(mark.width).toBe(46);
+    expect(mark.height).toBe(mark.width);
   });
-
-  // The tokens are what make it MATCH the language rather than imitate it: they
-  // are the soft skin's own dual-light neumorphic pair, and they re-tint per
-  // colourway for free. Hand-rolled shadows here would drift the first time a
-  // colourway changed.
-  it('is built from the app’s own neumorphic tokens, and on the ground material', () => {
+  it('shows the automatic guide without granting agreement', () => {
+    setState({termsOk:false});
     render(<FirstRunChoice />);
-    const tile = screen.getByAltText('PPWellness').parentElement;
-    expect(tile.style.boxShadow).toContain('--intro-shadow');
-    expect(tile.style.boxShadow).toContain('--intro-bevel');
-    expect(tile.style.background).toContain('--ground');
+    expect(screen.getByRole('button',{name:'Pause'})).toBeTruthy();
+    expect(screen.getByRole('button',{name:/Plan my break/}).disabled).toBe(true);
+    expect(screen.getByRole('checkbox').checked).toBe(false);
   });
 });
 

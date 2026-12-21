@@ -253,14 +253,13 @@ describe('the same clay art, on the other two surfaces that show it', () => {
   const clayOf = (container) => [...container.querySelectorAll('img')]
     .filter((n) => CLAY.test(n.getAttribute('src') || ''));
 
-  it('the first-run poster montage carries the tone', () => {
-    // FirstRunChoice renders only before the choice is made, which is precisely
-    // when it is the first thing on screen.
+  it('keeps the original dark channel mark clear of the theme filter', () => {
     setState({ firstRunChoice: false, onboarded: false, soft: 'indigo' });
     const { container } = render(<FirstRunChoice />);
-    const clay = clayOf(container);
-    expect(clay.length, 'the six montage images').toBe(6);
-    for (const n of clay) expect(n.style.filter, n.getAttribute('src')).toBe('var(--art-tone)');
+    const mark = container.querySelector('.flow-brand img');
+    expect(mark.getAttribute('src')).toContain('brand/ppwellness.jpg');
+    expect(mark.style.filter).toBe('');
+    expect(clayOf(container)).toHaveLength(0);
   });
 
   it('the desktop room beside the phone carries it', async () => {

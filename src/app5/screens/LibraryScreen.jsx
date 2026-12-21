@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { THUMBS } from '../theme5.js';
-import { useStore5, getState, setTab, addToStack, setUpsell, openPlayer, createRoutine, deleteRoutine, updateRoutine, routineItemsForSave, routineToMd, routineToLink, itemFromUrl, openSchedule, loadProtocols, markLibSeen, repeatLabel, normOffset, SHARE_MAX_OFFSET, PREMIUM_PROTOCOL_UPSELL, premiumGated, openStudio } from '../store5.js';
+import { useStore5, getState, setState as updateDay, setTab, addToStack, setUpsell, openPlayer, createRoutine, deleteRoutine, updateRoutine, routineItemsForSave, routineToMd, routineToLink, itemFromUrl, openSchedule, loadProtocols, markLibSeen, repeatLabel, normOffset, SHARE_MAX_OFFSET, PREMIUM_PROTOCOL_UPSELL, premiumGated, openStudio } from '../store5.js';
 import { TILE_ICONS, DOC_ACCEPT } from './AddSheet.jsx';
 import { RepeatChoices } from './RepeatSheet.jsx';
 import { saveFile } from '../files5.js';
@@ -202,6 +202,7 @@ function RoutineBuilder({ query = '' }) {
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M10 4h4M6.5 7l1 13h9l1-13" /></svg>
               </button>
             </div>
+            {!!r.items.length && <button className="ls-door" style={{marginTop:-5, fontSize:14}} onClick={()=>updateDay({connectTab:'walk',walkId:r.id})} aria-label={'Guide me through '+r.name}>Guide me through this routine</button>}
             {/* Share sheet refused AND the clipboard refused — the link itself,
                 selectable, so the tap is never a dead end. stopPropagation
                 because the row above opens the editor on click. */}

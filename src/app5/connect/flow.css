@@ -1,0 +1,82 @@
+.flow-welcome,.ls-connect.flow-style{font-family:system-ui,sans-serif;font-weight:400;letter-spacing:.014em;color:#f9f7ef;background:radial-gradient(ellipse at 90% 16%,#142927,transparent 49%),linear-gradient(170deg,#0a1416,#071012 65%,#091a1b);color-scheme:dark}
+.flow-welcome{position:absolute;inset:0;z-index:41;overflow-y:auto;overscroll-behavior:contain;line-height:1.5;text-align:left}
+.flow-welcome *,.flow-sequence *{box-sizing:border-box}
+.flow-inside{width:100%;min-height:100%;max-width:590px;padding:max(14px,env(safe-area-inset-top)) clamp(19px,6vw,28px) max(12px,env(safe-area-inset-bottom));margin:auto;display:flex;flex-direction:column;overflow-x:clip}
+.flow-welcome button,.ls-connect .flow-nav button{display:inline-flex;justify-content:center;align-items:center;color:inherit;background:none;border:0;min-height:44px;padding:4px;margin:0;font:inherit;font-size:14px;letter-spacing:.025em;font-weight:500;cursor:pointer}
+.flow-welcome :focus-visible,.ls-connect :focus-visible{outline:2px solid #ffdc9b;outline-offset:3px}
+.flow-welcome header,.flow-welcome footer,.flow-brand{display:flex;align-items:center;justify-content:space-between}
+.flow-brand{gap:10px;justify-content:flex-start;font-size:15px;letter-spacing:.1em;font-weight:490;color:#fff7ec}
+.flow-brand img{border-radius:50%;height:46px;width:46px;box-shadow:0 0 0 1px #cba97a36;object-fit:cover}
+.flow-welcome .flow-skip{color:#adcbc7;font-size:13px}
+.flow-art{width:calc(100% + 64px);margin:0 -32px;display:block;height:clamp(100px,21dvh,200px);background:radial-gradient(ellipse at 55% 51%,#fabe6110,transparent 55%);pointer-events:none}
+.flow-art.compact{height:clamp(68px,11dvh,104px);width:calc(100% + 28px);margin-inline:-14px}
+.flow-sequence{position:relative;overflow:visible}
+.flow-sequence.intro{flex:1;display:flex;flex-direction:column;justify-content:center}
+.flow-stage{min-height:12.4em;display:flex;align-items:flex-start;font-size:15px}
+.flow-sequence.intro .flow-stage{min-height:clamp(162px,24dvh,207px)}
+.flow-eyebrow{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.19em;font-weight:550;color:#ecc282;line-height:1.5}
+.flow-stage h2,.ls-connect .flow-stage h2{font-weight:410;color:#fffaf0;font-size:clamp(22px,5.5vw,26px);letter-spacing:.012em;line-height:1.18;text-wrap:balance;margin:10px 0 12px;overflow-wrap:anywhere}
+.flow-welcome .flow-stage h2{font-size:clamp(32px,8.8vw,40px);line-height:1.08}
+.flow-welcome p,.ls-connect .flow-stage p{font-weight:400;font-size:15px;color:#bfd1cf;margin:0 0 12px;line-height:1.55;letter-spacing:.018em}
+.flow-meter{display:flex;gap:5px;width:100%;padding:7px 0}
+.flow-meter span{display:block;flex:1;height:2px;background:#36514f;overflow:hidden}
+.flow-meter i{height:100%;width:100%;display:block;background:#f8d295;transform-origin:left}
+.flow-nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;color:#c2d8d4}
+.flow-nav button:first-child{justify-content:flex-start}
+.flow-nav button:last-child{justify-content:flex-end;gap:8px;color:#ffdaa0}
+.flow-nav button:disabled{opacity:.4;cursor:auto}
+.flow-decision{padding-top:16px;border-top:1px solid #c8e0dc24;margin-top:8px}
+.flow-decision p{font-size:13px;margin:0 0 6px;color:#bcd2ce}
+.flow-welcome .flow-read{display:inline;color:#ffe2ac;text-decoration:underline;text-underline-offset:4px;min-height:auto;font-size:inherit;padding:4px 0}
+.flow-agree{display:flex;align-items:center;gap:10px;min-height:52px;font-size:13px;line-height:1.45;cursor:pointer}
+.flow-agree input{width:20px;height:20px;flex:none;accent-color:#aaf1db}
+.flow-welcome .flow-primary,.ls-connect.flow-style .go{background:#afead9;color:#062624;font-size:16px;font-weight:580;width:100%;min-height:53px;display:flex;gap:12px;align-items:center;justify-content:center;border-radius:28px;padding:11px 15px;margin:8px 0 0}
+.flow-welcome .flow-primary:disabled{background:#304844;color:#cee0da;cursor:default}
+.flow-welcome footer{margin-top:10px;gap:6px}
+.flow-welcome footer button{font-size:13px;color:#b8d3cf}
+.flow-welcome footer button:first-child{color:#f6f3e4}
+.flow-room{max-width:470px;flex:1;position:relative;align-self:center;z-index:1;text-align:left;padding:20px;color:#faf9f3;font-family:system-ui,sans-serif;letter-spacing:.02em}
+.flow-room h2{margin:32px 0 24px;font-size:clamp(44px,5vw,77px);font-weight:350;line-height:1.04;letter-spacing:.01em}
+.flow-room p{max-width:38ch;color:#b3ceca;font-size:17px;line-height:1.6}
+.flow-room em{color:#ebc185;font-style:normal}
+@media(prefers-reduced-motion:no-preference){.flow-beat{animation:flow-in .48s ease-out both}@keyframes flow-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}}
+@media(max-height:745px){.flow-art{height:102px}.flow-sequence.intro .flow-stage{min-height:159px}.flow-decision{padding-top:8px;margin-top:0}.flow-welcome .flow-stage h2{font-size:30px}}
+
+.ls-connect.flow-style{overflow-x:hidden}
+.ls-connect.flow-style .connectHead{padding-bottom:6px}
+.flow-style .connectHead .flow-brand img{width:37px;height:37px}
+.ls-connect.flow-style nav{margin-bottom:17px;border-top:none}
+.ls-connect.flow-style nav button{font-size:14px;min-height:39px}
+.ls-connect.flow-style .guide-body h2{font-size:clamp(25px,6.5vw,29px);margin-bottom:9px}
+.ls-connect.flow-style .guide-body .flow-stage h2{font-size:clamp(20px,5.6vw,24px)}
+.ls-connect.flow-style .guide-body .guide-intro{font-size:14px;line-height:1.45;margin:0}
+.ls-connect.flow-style .guide-input textarea{line-height:1.35;padding:10px 12px}
+.ls-connect.flow-style .focus-help{font-size:13px;line-height:1.5;margin:8px 0 10px;color:#b5cdca}
+.ls-connect.flow-style .guide-settings{border:1px solid #42605b;border-radius:18px;padding:0 14px;background:#102427}
+.ls-connect.flow-style .guide-settings summary{display:grid;align-items:center;grid-template-columns:1fr auto;gap:6px;font-size:13px;list-style:none;line-height:1.4;color:#d4e6e3}
+.guide-settings summary::-webkit-details-marker{display:none}
+.guide-settings summary span+span{color:#a5edda;text-decoration:underline;text-underline-offset:4px}
+.guide-settings summary strong{grid-column:1/-1;font-size:19px;letter-spacing:.025em;font-weight:470;color:#f4cf9a}
+.flow-style .focus-group{min-width:0;padding:0;margin:18px 0 12px;border:0}
+.flow-style .focus-group legend{font-size:17px;font-weight:500;color:#f7f4eb;padding:0 0 10px;font-family:inherit}
+.flow-style .focus-grid,.flow-style .purpose-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.flow-style .focus-grid:has(>button:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+.ls-connect.flow-style .focus-group button{min-width:0;font-size:14px;padding:9px 6px;margin:0;overflow-wrap:anywhere;line-height:1.3}
+.ls-connect.flow-style .purpose-grid button{border:1px solid #385554;text-align:left;border-radius:15px;min-height:78px;padding:11px 10px;font-size:14px;font-weight:540;display:flex;flex-direction:column;justify-content:flex-start}
+.ls-connect.flow-style .purpose-grid button span{font-size:12px;line-height:1.38;font-weight:400;margin-top:5px;color:#bed3d0}
+.ls-connect.flow-style .purpose-grid button[aria-pressed=true]{background:#153d38;color:#bbf6e6;border-color:#96e3cc}
+.ls-connect.flow-style .purpose-grid button[aria-pressed=true] span{color:#dcf1ec}
+.ls-connect.flow-style .purpose-grid button[aria-pressed=true]::before{content:"✓";font-size:13px;color:#aff3df;position:absolute;right:7px;top:7px}
+.ls-connect.flow-style .purpose-grid button[aria-pressed=true]{position:relative;padding-right:20px}
+.ls-connect.flow-style .guide-body{scroll-padding-block-end:84px}
+.ls-connect.flow-style :is(input,summary,button){scroll-margin-block-end:90px}
+.ls-connect.flow-style .guide-action{position:sticky;bottom:0;background:linear-gradient(transparent,#09191a 15%);padding:12px 0 max(10px,env(safe-area-inset-bottom));margin-top:3px;z-index:2}
+.ls-connect.flow-style .guide-action p{background:#132829;border-radius:14px;margin:6px 0 0;padding:9px;font-size:14px}
+.ls-connect.flow-style .guide-action .go{margin:0}
+.ls-connect.flow-style .plain-tip{font-size:14px;color:#bce7dd;border:0;margin:0;padding:4px 0;text-align:left;text-decoration:underline;text-underline-offset:4px}
+.ls-connect.flow-style .guide-all{border-block:1px solid #304243}
+.ls-connect.flow-style .flow-nav{margin:3px 0 10px}
+.ls-connect.flow-style .flow-stage{min-height:195px}
+.ls-connect.flow-style .flow-nav button{padding:6px 2px;min-height:44px;border:0;background:none;margin:0;font-size:14px}
+.ls-connect.flow-style .flow-nav button:last-child{color:#ffd195}
+@media(max-width:360px){.ls-connect.flow-style .purpose-grid{grid-template-columns:1fr}.ls-connect.flow-style .purpose-grid button{min-height:auto}.ls-connect.flow-style .focus-grid button{font-size:13px}}
