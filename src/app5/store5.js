@@ -1839,18 +1839,21 @@ export function addItemsToToday(items, startKey = null) {
     // same plan opened on Thursday, and covers one shift on Friday.
     const covers = (a, b) => itemOnDate(a, b.anchor) && (!gap(b) || (gap(a) > 0 && gap(b) % gap(a) === 0));
     // The planner sets the prompts of one break a minute apart, so one prompt more or
-    // less moves the rest along. A card is still the same step when the break it came
-    // in and the plan's break share a minute. Any other time is one the person chose,
-    // and gets a card of its own: that may be a second break, or a second time agreed
-    // with a clinician.
+    // less moves the rest along. A card is still the same step when no minute is empty
+    // between its time and the plan's: the other prompts of that break, old or new,
+    // stand there. Any other time is one the person chose, and gets a card of its own.
+    // That may be a second break, a second time agreed with a clinician, or a card they
+    // moved by hand.
     const minute = (it) => { const [h, m] = (normTime(it.time) || '').split(':'); return h * 60 + +m; };
     const far = (it, x) => Math.abs(minute(it) - minute(x));
-    const taken = new Set(plan.map(minute));
-    const edge = (m, by) => { while (taken.has(m + by)) m += by; return m; };
-    const slid = (it, x) => far(it, x) < 10 && !kept.includes(it)
-      && !plan.some((y) => alike(it, y) && y.time === it.time)
-      && state.deckItems.some((c) => c.anchor === it.anchor && turn(c) === turn(it)
-        && minute(c) >= edge(minute(x), -1) && minute(c) <= edge(minute(x), 1));
+    const slid = (it, x) => {
+      if (!(far(it, x) < 10) || kept.includes(it) || plan.some((y) => alike(it, y) && y.time === it.time)) return false;
+      const came = state.deckItems.filter((c) => c.anchor === it.anchor && turn(c) === turn(it));
+      const held = new Set([...plan, ...came].map(minute));
+      const [from, to] = [minute(it), minute(x)].sort((a, b) => a - b);
+      for (let m = from + 1; m < to; m += 1) if (!held.has(m)) return false;
+      return true;
+    };
     added = plan.filter((x) => {
       // "Text · Pulse" is a look the person picked for the card (EditStackSheet).
       // Theirs stays.

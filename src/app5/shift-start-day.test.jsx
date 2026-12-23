@@ -22,7 +22,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, screen, act, fireEvent } from '@testing-library/react';
 import {
   setState, getState, setPendingShare, createRoutine, parseRoutineLink, routineToLink, routineItemsForSave,
-  planStart, itemsForDate, addItemsToToday, updateRoutine, routineMeta, updateItem,
+  planStart, itemsForDate, addItemsToToday, updateRoutine, routineMeta, updateItem, setItemTime,
 } from './store5.js';
 import { transport, examine } from './connect/library.js';
 import { dayLabel } from './daykey.js';
@@ -516,6 +516,29 @@ describe('the same plan, opened again', () => {
       take(pause('move', 'once', care('15:00')), 'Add to Wed 23 Dec');
       take(pause('move', 'once', care('15:05')), 'Add to Wed 23 Dec');
       expect(cards().map((x) => x[0])).toEqual(['12:30', '15:00', '15:05']);
+      // Also when both stand close to the break.
+      setState({ deckItems: [] });
+      take(pause('move', 'once', care('12:38')), 'Add to Wed 23 Dec');
+      take(pause('move', 'once', care('12:31')), 'Add to Wed 23 Dec');
+      expect(cards().map((x) => x[0])).toEqual(['12:30', '12:31', '12:38']);
+    });
+
+    it('leaves a card that the person moved by hand', () => {
+      const plan = pause('calm words', 'daily');
+      take(plan, 'Add from Wed 23 Dec');
+      const [calm, words] = getState().deckItems;
+      setItemTime(calm.id, '12:36');
+      take(plan, 'Add from Wed 23 Dec');
+      expect(getState().deckItems.find((x) => x.id === calm.id).time).toBe('12:36');
+      expect(cards()).toEqual([['12:30', 'calm', 'daily'], ['12:31', 'words', 'daily'], ['12:36', 'calm', 'daily']]);
+      expect(screen.getByText('It is on your Stack from today, at 12:30. 1 already there. What you added for other times or days is still there.')).toBeTruthy();
+      // The same for the last one of the break, and with a prompt more on a later day.
+      setItemTime(words.id, '12:25');
+      at(2026, 12, 24, 7);
+      take({ ...pause('move calm words', 'daily'), s: '2026-12-24' }, 'Add from Thu 24 Dec');
+      expect(getState().deckItems.find((x) => x.id === words.id).time).toBe('12:25');
+      expect(getState().deckItems.find((x) => x.id === calm.id).time).toBe('12:36');
+      expect(cards().map((x) => x[0])).toEqual(['12:25', '12:30', '12:31', '12:32', '12:36']);
     });
   });
 
