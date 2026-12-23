@@ -63,7 +63,8 @@ function DayDialog({ t }) {
   const { routines } = useStore5();
   const routine = t.type === 'routine' ? routines.find((r) => r.id === t.id) : null;
   const own = planStart(routine);
-  const start = own?.open ? own : null;
+  // A plan that is over has no day of its own left. Offer the one its sheet named.
+  const start = own && !own.open ? own.next : own;
   const follows = !!routine?.items?.some((it) => (it?.dayOffset ?? it?._day) > 0);
 
   const title = t.type === 'routine' ? (t.name || 'Routine') : (t.item && t.item.title) || 'Stack';
@@ -99,7 +100,7 @@ function DayDialog({ t }) {
         {start && (
           <button disabled={!!msg} onClick={() => pick(start.key)} style={{ width: '100%', marginTop: 14, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--acc-rim)', background: '#b9eee2', color: '#112b34', fontSize: 16, fontWeight: 700, lineHeight: 1.35, letterSpacing: '.025em' }}>
             {dayLabel(start.key)}
-            <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }}>This plan’s day{start.away === 0 ? ', today' : ''}</span>
+            <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }}>{own.open ? 'This plan’s day' : 'Next day with time for it'}{start.away === 0 ? ', today' : ''}</span>
           </button>
         )}
         {follows && <p style={{ margin: '10px 0 0', fontSize: 14, lineHeight: 1.45, color: 'var(--ink)' }}>Pick the day it starts. Later steps land on the days after.</p>}

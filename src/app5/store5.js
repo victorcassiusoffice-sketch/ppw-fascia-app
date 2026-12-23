@@ -1827,6 +1827,7 @@ export function addItemsToToday(items, startKey = null) {
   });
   let deck = state.deckItems;
   let updated = 0;
+  let first = null; // the first day of the cards that were there already
   if (startKey) {
     // The same step: one title, time, rhythm and link, falling on the same days.
     // A daily 12:30 from Wednesday already covers the plan opened on Thursday.
@@ -1836,13 +1837,19 @@ export function addItemsToToday(items, startKey = null) {
     added = added.filter((x) => {
       const mine = deck.filter((it) => same(it, x));
       if (!mine.length) return true;
+      mine.forEach((it) => { if (it.anchor && (!first || dayDiff(it.anchor, first) < 0)) first = it.anchor; });
       // Sent again after a change on the planner: another way of taking part, or
       // an earlier first day. That goes onto the card, and nothing else on it moves.
+      // A later first day does not: the days between may hold ticks, so the answer
+      // says which day the card runs from. "Text · Pulse" is a look the person
+      // picked for the card (EditStackSheet), and theirs stays.
       const patch = {};
-      if (x.meta && !mine.some((it) => it.meta === x.meta)) patch.meta = x.meta;
+      if (x.meta && !mine.some((it) => it.meta === x.meta || /^Text · /.test(it.meta || ''))) patch.meta = x.meta;
       if (mine.every((it) => it.anchor && dayDiff(it.anchor, x.anchor) > 0)) patch.anchor = x.anchor;
       if (patch.meta || patch.anchor) {
-        deck = deck.map((it) => (it === mine[0] ? { ...it, ...patch } : it));
+        // The old version could add a card twice. Both say the new thing, one moves.
+        deck = deck.map((it) => (it === mine[0] ? { ...it, ...patch }
+          : patch.meta && mine.includes(it) ? { ...it, meta: patch.meta } : it));
         updated += 1;
       }
       return false;
@@ -1857,7 +1864,7 @@ export function addItemsToToday(items, startKey = null) {
   if (checked && !writeStacks(deckItems)) return { ok: false, storageError: true };
   setState({ deckItems, lastAddedId: added.length ? added[added.length - 1].id : state.lastAddedId });
   if (!checked) saveStacks();
-  return { ok: true, count: added.length, updated };
+  return { ok: true, count: added.length, updated, first };
 }
 /**
  * THE DAY A PLAN WAS MADE FOR (2026-12-23).
@@ -1877,7 +1884,9 @@ export function addItemsToToday(items, startKey = null) {
  *   open   it can still be taken. A shift that began yesterday evening is open
  *          while its steps fall today, and a pause can be a few hours late. Half a
  *          day after its last step a one-off plan is over: at seven on Thursday
- *          evening, Thursday's 02:00 pause belongs to a shift long finished.
+ *          evening, Thursday's 02:00 pause belongs to a shift long finished. So is
+ *          a plan whose steps repeat differently: put on its old first day, the
+ *          one-off steps in it would land in the past and never be seen.
  *   spans  it runs past its first day, or repeats
  *   next   for a plan that is over: the first day that still has time for it,
  *          today, or tomorrow once its first step has gone by.
@@ -1906,7 +1915,7 @@ export function planStart(plan) {
   const wait = minute < Math.min(...steps) ? 0 : 1;
   return {
     key: dateKeyFromOffset(away), away, last,
-    open: repeats || (away + last >= 0 && late < 720),
+    open: every > 0 || (away + last >= 0 && late < 720),
     spans,
     next: { key: dateKeyFromOffset(wait), away: wait, last, spans },
   };
