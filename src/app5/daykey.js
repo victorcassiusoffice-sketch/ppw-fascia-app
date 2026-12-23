@@ -42,6 +42,14 @@ export function dateKeyFromOffset(n, from = new Date()) {
   return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
 }
 
+/** "Wed 23 Dec", the way ppwellness.co writes the same day. The year is added
+ *  only when it is not this year's. */
+export function dayLabel(k) {
+  const d = keyToDate(k);
+  const year = d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' };
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...year }).replace(',', '');
+}
+
 /** Is this a day key the rest of the app would recognise? */
 export function isDayKey(k) {
   if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(String(k || ''))) return false;

@@ -17,7 +17,7 @@ import { fetchProfile, saveProfile } from './profile.js';
 import { isDemo } from './demo.js';
 // Imported as well as re-exported below: a bare `export ... from` does not put
 // the names in this module's scope, and this file calls all four itself.
-import { todayKey, keyToDate, dayDiff, dateKeyFromOffset } from './daykey.js';
+import { todayKey, keyToDate, dayDiff, dateKeyFromOffset, isDayKey, normDayKey } from './daykey.js';
 // The quit taper. Arithmetic and wording only — no React, no storage, no clock
 // but its own default — so the numbers are provable without booting this file
 // (quit5/plan.test.js). `logSmoked` is aliased because this module's own quit
@@ -75,9 +75,13 @@ export function normRoutineVersion(v) {
   return cleanStr(v, ROUTINE_MAX_VERSION);
 }
 /**
- * The three meta fields of a routine, normalised — and ONLY those, with absent
+ * The meta fields of a routine, normalised — and ONLY those, with absent
  * ones left out (not written as undefined), so a spread into a saved routine
  * adds nothing a hand-built routine would not have.
+ *
+ * `start` (2026-12-23) is the day the plan was made for, as a day key. It is
+ * here, with the other three, so that it goes everywhere they go: the held
+ * share, its mirror on disk, the saved routine and a link sent on.
  */
 export function routineMeta(src) {
   const out = {};
@@ -88,6 +92,7 @@ export function routineMeta(src) {
   if (author) out.author = author;
   if (goal) out.goal = goal;
   if (version) out.version = version;
+  if (typeof src.start === 'string' && isDayKey(src.start)) out.start = normDayKey(src.start);
   return out;
 }
 
@@ -286,6 +291,8 @@ function initialState() {
     // point of that mirror, and there is now an explicit "Discard this
     // programme" for a real no.
     pendingShare: null, shareError: null, shareHidden: false,
+    // The "added" or "saved" message is up (2026-12-23). The sheet sets it.
+    shareAnswered: false,
     // add sheet
     addOpen: false, customUrl: '', addedCustom: null,
     // library "Add to Stack" calendar picker
@@ -1581,8 +1588,9 @@ export function routineToLink(r) {
   // carries all of them, exactly as the oversize path already does.
   if (i.length > PLAN_MAX_ITEMS) return null;
   // WIRE FORMAT v2 (2026-11-03): `a` who wrote it, `g` what it addresses, `rv`
-  // which version of the programme this is. All three optional, all three
-  // short, and a v1 reader that ignores unknown keys still opens the link —
+  // which version of the programme this is, and `s` (2026-12-23) the day it was
+  // made for, written YYYY-MM-DD. All optional, all short, and a reader that
+  // ignores unknown keys still opens the link —
   // the item shape is unchanged, and videos still travel as a URL in `u`.
   // `v: 2` is written so a receiver can tell the two apart; parseRoutineLink
   // reads v1 and v2 alike (and a later version's known keys).
@@ -1592,6 +1600,7 @@ export function routineToLink(r) {
     ...(meta.author ? { a: meta.author } : {}),
     ...(meta.goal ? { g: meta.goal } : {}),
     ...(meta.version ? { rv: meta.version } : {}),
+    ...(meta.start ? { s: meta.start.split('-').map((x) => x.padStart(2, '0')).join('-') } : {}),
     i,
   });
   const url = linkBase() + '#r=' + b64urlEncode(json);
@@ -1673,14 +1682,22 @@ export function parseRoutineLink(input) {
   // not stacks anyone prescribed, and reporting them as lost would be wrong.
   const dropped = Math.max(0, data.i.length - PLAN_MAX_ITEMS);
   // BACKWARD COMPATIBLE (2026-11-03). A v1 link has no `v` (or v:1) and none of
-  // the three meta keys; it opens exactly as before, with the meta absent. A v2
+  // the meta keys; it opens exactly as before, with the meta absent. A v2
   // link carries them. A link from a LATER version still opens: the item shape
   // is the contract, and unknown top-level keys are simply not read.
   const wire = Math.max(1, Math.floor(Number(data.v)) || 1);
-  const meta = routineMeta({ author: data.a, goal: data.g, version: data.rv });
+  const meta = routineMeta({ author: data.a, goal: data.g, version: data.rv, start: data.s });
+  // A shift that starts on Wednesday evening with its only pause at 02:00 has
+  // nothing on Wednesday. Count from the first day that holds a step, so every
+  // button and message names a day where the plan can be seen.
+  const lead = meta.start ? Math.min(...items.map((it) => it._day || 0)) : 0;
+  if (lead) {
+    meta.start = dateKeyFromOffset(lead, keyToDate(meta.start));
+    items.forEach((it) => { it._day -= lead; });
+  }
   return {
     ok: true, name: String(data.n || 'Shared routine').slice(0, 60), items, dropped, wire,
-    author: meta.author || null, goal: meta.goal || null, version: meta.version || null,
+    author: meta.author || null, goal: meta.goal || null, version: meta.version || null, start: meta.start || null,
   };
 }
 
@@ -1760,13 +1777,15 @@ export function showShareSheet() { if (state.shareHidden) setState({ shareHidden
  * then. Testing `pendingShare` directly would silence every hint and every quest
  * for as long as a programme sat unanswered.
  *
- * The three terms mirror SharedRoutineSheet's own early returns exactly, so the
- * two can never disagree about whether that layer owns the screen.
+ * The terms mirror SharedRoutineSheet's own early returns exactly, so the
+ * two can never disagree about whether that layer owns the screen. That includes
+ * its answer, "2 stacks added" (2026-12-23): the welcome tour used to open on top
+ * of it, and a newcomer never read that the plan had landed.
  */
 export function shareSheetUp(s = state) {
   if (!s.firstRunChoice || !s.onboarded) return false;   // the first-run doors have it
   if (s.accountOpen) return false;                       // the sheet stands down (z42 vs z45)
-  return !!(s.shareError || (s.pendingShare && !s.shareHidden));
+  return !!(s.shareError || s.shareAnswered || (s.pendingShare && !s.shareHidden));
 }
 
 // bulk-add imported stacks, honouring the schedule they were shared WITH:
@@ -1774,13 +1793,16 @@ export function shareSheetUp(s = state) {
 // carry neither behave exactly as before (once, today), so every existing
 // caller is unaffected. Untimed items stagger from 09:00.
 // Free tier: respects the 10-stack cap → upsell.
-export function addItemsToToday(items) {
-  if (premiumGated() && state.deckItems.length + items.length > FREE_STACK_CAP) {
-    raiseFreeCapUpsell(items.length);
-    return { upsell: true };
-  }
+//
+// `startKey` (2026-12-23) is the plan's own start day, from planStart below.
+// Offsets then count from that day instead of from today, a step already on its
+// day is not added a second time (the same plan can arrive straight from the
+// planner and again through Atlas Bod), and the write is checked before anyone
+// is told it worked. Without it nothing here changes.
+export function addItemsToToday(items, startKey = null) {
   const base = 9 * 60;
-  const added = items.map((item, i) => {
+  const from = startKey ? keyToDate(startKey) : undefined;
+  let added = items.map((item, i) => {
     // Either name in, neither on the stored stack: a parsed item carries `_day`,
     // an item read back off a saved routine carries `dayOffset`. Both are
     // schedule INPUTS, not item fields (naming law above routineToMd).
@@ -1799,13 +1821,60 @@ export function addItemsToToday(items) {
       // rejects while the app said the alarm was set. An unusable time falls
       // back to the stagger, which at least exists on the clock.
       time: normTime(item.time) || (String(Math.floor((base + i * 30) / 60)).padStart(2, '0') + ':' + String((base + i * 30) % 60).padStart(2, '0')),
-      anchor: dateKeyFromOffset(dayOffset ?? _day ?? 0),
+      anchor: dateKeyFromOffset(dayOffset ?? _day ?? 0, from),
       repeat: item.repeat || 'once',
     };
   });
-  setState({ deckItems: [...state.deckItems, ...added], lastAddedId: added.length ? added[added.length - 1].id : state.lastAddedId });
-  saveStacks();
+  if (startKey) {
+    const same = (x) => JSON.stringify([x.title, x.time, x.anchor && normDayKey(x.anchor), x.repeat, x.url || '']);
+    const there = new Set(state.deckItems.map(same));
+    added = added.filter((x) => !there.has(same(x)));
+  }
+  if (premiumGated() && state.deckItems.length + added.length > FREE_STACK_CAP) {
+    raiseFreeCapUpsell(added.length);
+    return { upsell: true };
+  }
+  const deckItems = [...state.deckItems, ...added];
+  const checked = startKey && !isDemo();
+  if (checked && !writeStacks(deckItems)) return { ok: false, storageError: true };
+  setState({ deckItems, lastAddedId: added.length ? added[added.length - 1].id : state.lastAddedId });
+  if (!checked) saveStacks();
   return { ok: true, count: added.length };
+}
+/**
+ * THE DAY A PLAN WAS MADE FOR (2026-12-23).
+ *
+ * A plan from ppwellness.co names the day its shift starts, and its steps count
+ * from that day: on a 22:00 to 06:00 shift the 02:00 pause is on day 1. The app
+ * never said which day to pick, so someone opening the link at half past
+ * midnight picked "today" and the pause landed a day late.
+ *
+ * → null when the plan names no day: every routine built by hand, and every
+ *   link made before this. Those behave exactly as they did.
+ * → { key, away, last, open, spans }
+ *   key    the day to start on. A plan that repeats and began in the past moves
+ *          on in its own rhythm, so a Wednesday plan stays on Wednesdays.
+ *   away   days from today. Below 0 is a shift that has already begun.
+ *   last   the latest day offset in the plan
+ *   open   some of it still lands today or later. A shift that began yesterday
+ *          evening is open while its steps fall today.
+ *   spans  it runs past its first day, or repeats
+ */
+export function planStart(plan) {
+  const { start } = routineMeta(plan);
+  if (!start || !Array.isArray(plan.items) || !plan.items.length) return null;
+  const last = Math.max(...plan.items.map((it) => normOffset(it?.dayOffset ?? it?._day ?? 0, SHARE_MAX_OFFSET)));
+  const rhythm = [...new Set(plan.items.map((it) => it?.repeat || 'once'))];
+  // Days between repeats. 0 for a one-off, and for a plan whose steps repeat
+  // differently: no single move keeps all of those in step.
+  const every = rhythm.length > 1 || rhythm[0] === 'once' ? 0 : rhythm[0] === 'weekly' ? 7 : parseInt(rhythm[0], 10) || 1;
+  let away = dayDiff(start, todayKey());
+  if (every && away + last < 0) away += Math.ceil(-(away + last) / every) * every;
+  return {
+    key: dateKeyFromOffset(away), away, last,
+    open: away + last >= 0,
+    spans: last > 0 || rhythm.some((r) => r !== 'once'),
+  };
 }
 // Put a saved routine on the calendar, STARTING at the given date — honouring
 // the schedule it was prescribed with. Items keep their saved times, staggered

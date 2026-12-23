@@ -9,7 +9,9 @@
 //   1. IT SHOWS THE SCHEDULE. The .md import draft (AddSheet.jsx) prints only
 //      title and time, so a recipient could accept a six-week programme with no
 //      way of seeing that stack four is weekly and starts on day 7. Every row
-//      here carries title · time · repeat · "from day N".
+//      here carries title · time · repeat · "from day N". A plan that names the
+//      day it was made for (2026-12-23) shows real dates instead, and its first
+//      button puts it on that day, so nobody has to work out which one.
 //   2. NO BUTTON IS A SILENT NO-OP. "Save to my Routines" is shown to EVERYONE,
 //      because hiding it is not a gate (the G1/W11 reasoning in store5.js) —
 //      createRoutine refuses a gated user and raises `premiumUpsell`, and the
@@ -49,11 +51,13 @@ import React from 'react';
 import {
   useStore5, clearPendingShare, clearShareError, hideShareSheet, showShareSheet,
   createRoutine, routineItemsForSave, addItemsToToday, routineToLink, repeatLabel,
-  anySheetOpen, routineMeta, openSchedule,
+  anySheetOpen, routineMeta, openSchedule, planStart, openStackForDate, setState,
 } from '../store5.js';
+import { dayLabel, dateKeyFromOffset, keyToDate } from '../daykey.js';
 import { isStandalone, isIOS } from '../../lib/installPrompt.js';
 
 const btnPrimary = { width: '100%', minHeight: 48, borderRadius: 15, border: '1px solid var(--acc-rim)', background: 'var(--acc-surf)', color: 'var(--acc-ink)', fontWeight: 600, fontSize: 14.5, textShadow: 'var(--label-shadow)', boxShadow: 'var(--acc-glow)' };
+const btnNext = { ...btnPrimary, marginTop: 16, letterSpacing: '.025em', background: '#b9eee2', color: '#112b34', textShadow: 'none', fontWeight: 700 };
 const btnQuiet = { flex: 1, minHeight: 44, borderRadius: 14, border: '1px solid var(--rim)', background: 'transparent', color: 'var(--accent)', fontWeight: 600, fontSize: 13.5 };
 const btnPlain = { minHeight: 44, padding: '0 16px', borderRadius: 14, border: 'none', background: 'none', color: 'var(--dim)', fontWeight: 600, fontSize: 13.5 };
 // The one control on this sheet that destroys the programme. Subordinate to
@@ -72,8 +76,13 @@ export default function SharedRoutineSheet() {
   // so the acknowledgement cannot live in the share itself. Unlike the .md draft
   // (AddSheet), there is no surrounding sheet left to print "Saved …" into, so
   // this holds it for one beat.
-  // { kind: 'routine', id, name, existing } | { kind: 'today', count }
+  // { kind: 'routine', id, name, existing } | { kind: 'added', count, there, start }
   const [ack, setAck] = React.useState(null);
+  // Tell the app this layer still owns the screen, so nothing opens on top.
+  React.useEffect(() => {
+    setState({ shareAnswered: !!ack });
+    return () => setState({ shareAnswered: false });
+  }, [ack]);
   const pending = S.pendingShare;
   // Rebuilt rather than remembered: the URL the link arrived on was stripped
   // the moment it was read, so this is the only way back to a copyable link.
@@ -98,11 +107,17 @@ export default function SharedRoutineSheet() {
   if (S.accountOpen) return null;
 
   if (!pending && ack) {
-    const title = ack.kind === 'today'
-      ? `${ack.count} stack${ack.count === 1 ? '' : 's'} added to today`
+    const { start } = ack;
+    const day = start ? dayLabel(start.key) : 'today';
+    const title = ack.kind === 'added'
+      ? ack.count ? `${ack.count} stack${ack.count === 1 ? '' : 's'} added ${start?.spans ? 'from' : 'to'} ${day}` : 'Already on your Stack'
       : ack.existing ? `“${ack.name}” is already in your Routines` : `Saved “${ack.name}” to your Routines`;
-    const body = ack.kind === 'today'
-      ? 'They are on your Stack now, each on the day and time it was sent for.'
+    const body = ack.kind === 'added'
+      ? !ack.count ? `This plan starts ${day}. Nothing was added twice.`
+        : (start?.away > 0 ? 'Each one shows on its own day, at its own time.'
+          : ack.count === 1 ? 'It is on your Stack now, at the time it was sent for.'
+          : 'They are on your Stack now, each on the day and time it was sent for.')
+          + (ack.there ? ` ${ack.there} already there.` : '')
       : 'Pick a day now or come back to Library → Routines later.';
     return (
       <div style={{ position: 'absolute', inset: 0, zIndex: 45, display: 'flex', alignItems: 'flex-end' }}>
@@ -116,11 +131,16 @@ export default function SharedRoutineSheet() {
             <button onClick={() => {
               openSchedule({ type: 'routine', id: ack.id, name: ack.name });
               setAck(null);
-            }} style={{ ...btnPrimary, marginTop: 16, letterSpacing: '.025em', background: '#b9eee2', color: '#112b34', textShadow: 'none', fontWeight: 700 }}>
+            }} style={btnNext}>
               Choose a day
             </button>
           )}
-          <button onClick={() => setAck(null)} style={ack.kind === 'routine'
+          {/* A day still to come is not the one on screen. Without this the plan
+              seems to have gone nowhere, and people add it again. */}
+          {start?.away > 0 && (
+            <button onClick={() => { openStackForDate(start.key); setAck(null); }} style={btnNext}>Open {day}</button>
+          )}
+          <button onClick={() => setAck(null)} style={ack.kind === 'routine' || start?.away > 0
             ? { ...btnQuiet, color: 'var(--ink)', width: '100%', marginTop: 8, letterSpacing: '.025em' }
             : { ...btnPrimary, marginTop: 16 }}>Done</button>
         </div>
@@ -179,6 +199,9 @@ export default function SharedRoutineSheet() {
   const n = items.length;
   // A share held from before this field existed has no `dropped` at all.
   const dropped = Math.max(0, Math.floor(Number(pending.dropped)) || 0);
+  // The day this plan was made for, or null when it names none.
+  const when = planStart(pending);
+  const day0 = when && dayLabel(when.key);
 
   const onSave = () => {
     // routineItemsForSave is not optional: these are PARSED items carrying the
@@ -205,8 +228,9 @@ export default function SharedRoutineSheet() {
     setMsg('Saving a routine is part of Premium — the programme stays here until you decide.');
   };
 
-  const onToday = () => {
-    const r = addItemsToToday(items);
+  // `start` is the plan's own day. Left out, everything counts from today.
+  const onAdd = (start) => {
+    const r = addItemsToToday(items, start?.key);
     // ADDING IS AN ANSWER, exactly as saving is. This used to set a message and
     // stop there, leaving the programme in state and in the localStorage mirror:
     // the sheet was waiting over the app on the next launch and every launch
@@ -214,7 +238,8 @@ export default function SharedRoutineSheet() {
     // every tap (addItemsToToday mints fresh ids and never dedupes, so a
     // two-stack programme became W1, W2, W1, W2 — and on the free tier the
     // duplicates ate the 10-stack cap).
-    if (r && r.ok) { setAck({ kind: 'today', count: r.count }); clearPendingShare(); return; }
+    if (r && r.ok) { setAck({ kind: 'added', count: r.count, there: n - r.count, start }); clearPendingShare(); return; }
+    if (r && r.storageError) { setMsg('This device could not save the plan. Check browser storage and try again.'); return; }
     // { upsell: true } — the free cap counts the WHOLE batch and imported
     // nothing, so saying nothing here would read as a broken button. The
     // programme is deliberately NOT cleared: a refusal is not an answer.
@@ -263,7 +288,10 @@ export default function SharedRoutineSheet() {
           <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase' }}>Shared with you</span>
         </div>
         <div style={{ marginTop: 8, fontSize: 20, fontWeight: 700, letterSpacing: '-.01em', textShadow: 'var(--emboss)' }}>{pending.name}</div>
-        <div style={{ marginTop: 3, fontSize: 12.5, color: 'var(--dim)' }}>{n} stack{n === 1 ? '' : 's'} · shared with you</div>
+        <div style={{ marginTop: 3, fontSize: 12.5, color: 'var(--dim)' }}>{n} stack{n === 1 ? '' : 's'} · {!when ? 'shared with you'
+          : !when.open ? 'was for ' + day0
+          : when.away < 0 ? 'started ' + day0
+          : when.away > 0 ? 'starts ' + day0 : 'starts today, ' + day0}</div>
 
         {/* ROUTINE FORMAT v2 (2026-11-03): who sent it, what it addresses, which
             version. A v1 link carries none of these and prints nothing here. */}
@@ -299,6 +327,10 @@ export default function SharedRoutineSheet() {
                 <span style={{ marginTop: 6, width: 6, height: 6, flex: 'none', borderRadius: 999, background: 'var(--accent)' }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 14.5, fontWeight: 600, letterSpacing: '-.01em', color: 'var(--ink)', overflowWrap: 'anywhere' }}>{it.title}</div>
+                  {/* What the sender said about this one: "2 min each arm",
+                      "Seated movement". The day card shows it, so the person
+                      deciding should see it too. */}
+                  {it.meta && <div style={{ marginTop: 2, fontSize: 13, lineHeight: 1.4, color: 'var(--ink)', overflowWrap: 'anywhere' }}>{it.meta}</div>}
                   {/* `repeat` undefined means 'once' on BOTH import paths
                       (addItemsToToday and applyRoutineToDate both do
                       `repeat || 'once'`), so the label must say "Just once"
@@ -306,7 +338,9 @@ export default function SharedRoutineSheet() {
                       which is the stack screen's rule, not this one's — showing
                       it would promise a recurrence that never arrives. */}
                   <div style={{ marginTop: 2, fontSize: 12, color: 'var(--dim)' }}>
-                    {it.time ? it.time + ' · ' : ''}{repeatLabel(it.repeat || 'once')}{day > 0 ? ' · from day ' + day : ''}
+                    {it.time ? it.time + ' · ' : ''}{repeatLabel(it.repeat || 'once')}{when
+                      ? ((it.repeat || 'once') === 'once' ? ' · ' : ' · from ') + dayLabel(dateKeyFromOffset(day, keyToDate(when.key)))
+                      : day > 0 ? ' · from day ' + day : ''}
                   </div>
                   {/* A DOCUMENT CANNOT TRAVEL, on either rail. `fileId` points
                       at the sender's own IndexedDB and both parsers drop it, so
@@ -326,9 +360,14 @@ export default function SharedRoutineSheet() {
         </div>
 
         {/* Shown to everyone on purpose. The store answers for the free tier. */}
-        <button onClick={onSave} style={{ ...btnPrimary, marginTop: 16 }}>Save to my Routines</button>
+        {when && !when.open && <p style={{ margin: '14px 0 0', fontSize: 13.5, lineHeight: 1.5, color: 'var(--ink)' }}>That day has passed. Save the plan to use again, or add it to today.</p>}
+        {when?.open
+          ? <button onClick={() => onAdd(when)} style={{ ...btnPrimary, marginTop: 16 }}>Add {when.spans ? 'from' : 'to'} {day0}</button>
+          : <button onClick={onSave} style={{ ...btnPrimary, marginTop: 16 }}>Save to my Routines</button>}
         <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
-          <button onClick={onToday} style={btnQuiet}>Add all to today</button>
+          {when?.open
+            ? <button onClick={onSave} style={{ ...btnQuiet, color: 'var(--ink)' }}>Save to my Routines</button>
+            : <button onClick={() => onAdd()} style={{ ...btnQuiet, color: 'var(--ink)' }}>Add all to today</button>}
           {/* "Not now" means not now. It used to mean "forget this permanently",
               which is not what those words say and not what the quietest button
               on a sheet should do — so it hides, and the chip brings it back. */}

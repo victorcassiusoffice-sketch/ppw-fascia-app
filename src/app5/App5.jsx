@@ -813,7 +813,7 @@ export default function App5() {
     if (S.connectTab || S.scheduleTarget || S.aiOpen || S.addOpen || S.termsOpen || S.accountOpen || shareSheetUp(S)) return;
     const t = setTimeout(() => setTourOpen(true), 700);     // let the screen settle
     return () => clearTimeout(t);
-  }, [S.onboarded, S.connectTab, S.scheduleTarget, S.aiOpen, S.addOpen, S.termsOpen, S.accountOpen, S.pendingShare, S.shareError, S.shareHidden, S.firstRunChoice]);
+  }, [S.onboarded, S.connectTab, S.scheduleTarget, S.aiOpen, S.addOpen, S.termsOpen, S.accountOpen, S.pendingShare, S.shareError, S.shareHidden, S.shareAnswered, S.firstRunChoice]);
 
   // THE FINALE — the eighth quest lands and the guide says goodbye, once.
   //
@@ -837,7 +837,7 @@ export default function App5() {
     // pendingShare/shareError/shareHidden: anySheetOpen now counts the share
     // sheet, so this has to re-run when that layer comes and goes — otherwise
     // the finale could be scheduled in the beat before a share lands.
-  }, [S.guide, S.coach, S.journalOpen, S.onboarded, S.addOpen, S.aiOpen, S.accountOpen, S.completedOpen, S.termsOpen, S.playerItem, S.pendingShare, S.shareError, S.shareHidden]);
+  }, [S.guide, S.coach, S.journalOpen, S.onboarded, S.addOpen, S.aiOpen, S.accountOpen, S.completedOpen, S.termsOpen, S.playerItem, S.pendingShare, S.shareError, S.shareHidden, S.shareAnswered]);
 
   // One place watches the store and asks for hints; the engine decides whether
   // to answer. See useHintWatcher for why the triggers live together.
@@ -914,9 +914,10 @@ export default function App5() {
       // `dropped` travels with it: the decoder's item ceiling used to be
       // invisible, so a link carrying more stacks than the app accepts was
       // held — and printed — as if it were the whole programme.
-      // author / goal / version: routine format v2 (2026-11-03). Null on a v1
+      // author / goal / version: routine format v2 (2026-11-03), and the day it
+      // was made for (2026-12-23). Null on a v1
       // link, and routineMeta inside setPendingShare leaves nulls out.
-      if (res.ok) setPendingShare({ name: res.name, items: res.items, dropped: res.dropped, author: res.author, goal: res.goal, version: res.version });
+      if (res.ok) setPendingShare({ name: res.name, items: res.items, dropped: res.dropped, author: res.author, goal: res.goal, version: res.version, start: res.start });
       // setShareError, NOT setState({ pendingShare: null, … }). This branch used
       // to null the held programme in state while leaving it in localStorage,
       // and the error panel's OK then deleted that orphan — so one mangled link

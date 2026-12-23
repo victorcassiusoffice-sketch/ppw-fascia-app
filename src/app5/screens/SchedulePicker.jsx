@@ -4,9 +4,14 @@
 // grid; picking a day schedules the item (or the whole routine) onto that
 // date's stack. Routines fan out via applyRoutineToDate; single items land as
 // repeat-once anchored stacks.
+//
+// A routine that names the day it was made for (2026-12-23) offers that day
+// first. One whose steps run past midnight, or over days, but names no day says
+// that the day to pick is the one it starts on.
 
 import React, { useState } from 'react';
-import { useStore5, closeSchedule, addItemToDate, applyRoutineToDate, todayKey } from '../store5.js';
+import { useStore5, closeSchedule, addItemToDate, applyRoutineToDate, todayKey, planStart } from '../store5.js';
+import { dayLabel } from '../daykey.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const keyOf = (d) => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
@@ -55,6 +60,12 @@ function DayDialog({ t }) {
   const todayK = todayKey();
   const tomorrowK = keyOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
 
+  const { routines } = useStore5();
+  const routine = t.type === 'routine' ? routines.find((r) => r.id === t.id) : null;
+  const own = planStart(routine);
+  const start = own?.open ? own : null;
+  const follows = !!routine?.items?.some((it) => (it?.dayOffset ?? it?._day) > 0);
+
   const title = t.type === 'routine' ? (t.name || 'Routine') : (t.item && t.item.title) || 'Stack';
 
   const pick = (dateKey) => {
@@ -66,8 +77,8 @@ function DayDialog({ t }) {
     else res = addItemToDate(t.item, dateKey);
     if (res.upsell) { closeSchedule(); return; }
     if (res.ok) {
-      const label = dateKey === todayK ? 'today' : new Date(...dateKey.split('-').map((v, i) => i === 1 ? +v - 1 : +v)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-      setMsg(`Added to ${label}`);
+      const label = dateKey === todayK ? 'today' : dayLabel(dateKey);
+      setMsg(`Added ${follows ? 'from' : 'to'} ${label}`);
       dialog.current.focus({ preventScroll: true });
     } else {
       locked.current = false;
@@ -85,9 +96,16 @@ function DayDialog({ t }) {
       <div ref={dialog} role="dialog" aria-modal="true" tabIndex={-1} aria-label="Choose a day" onKeyDown={onKey} style={{ position: 'relative', outline: 'none', maxHeight: '100%', overflowY: 'auto', width: '100%', maxWidth: 360, borderRadius: 26, padding: '18px 16px 16px', background: 'var(--surface-strong)', backdropFilter: 'var(--blur-heavy)', WebkitBackdropFilter: 'var(--blur-heavy)', border: '1px solid var(--rim)', boxShadow: 'var(--elev-hi)', animation: 'ppwSheetIn .4s cubic-bezier(.3,1.3,.4,1) both' }}>
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--ink)', textShadow: 'var(--emboss)' }}>Choose a day</div>
         <div style={{ marginTop: 4, fontSize: 17, fontWeight: 600, letterSpacing: '.015em', textShadow: 'var(--emboss)', overflowWrap: 'anywhere' }}>{title}</div>
-        <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-          {[[todayK, 'Today'], [tomorrowK, 'Tomorrow']].map(([key, label]) => (
-            <button key={key} disabled={!!msg} onClick={() => pick(key)} style={{ flex: 1, minHeight: 44, borderRadius: 14, border: '1px solid var(--acc-rim)', background: '#b9eee2', color: '#112b34', fontSize: 14, fontWeight: 700, letterSpacing: '.025em' }}>{label}</button>
+        {start && (
+          <button disabled={!!msg} onClick={() => pick(start.key)} style={{ width: '100%', marginTop: 14, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--acc-rim)', background: '#b9eee2', color: '#112b34', fontSize: 16, fontWeight: 700, lineHeight: 1.35, letterSpacing: '.025em' }}>
+            {dayLabel(start.key)}
+            <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }}>This plan’s day{start.away === 0 ? ', today' : ''}</span>
+          </button>
+        )}
+        {follows && <p style={{ margin: '10px 0 0', fontSize: 14, lineHeight: 1.45, color: 'var(--ink)' }}>Pick the day it starts. Later steps land on the days after.</p>}
+        <div style={{ display: 'flex', gap: 8, marginTop: start ? 8 : 14 }}>
+          {[[todayK, 'Today'], [tomorrowK, 'Tomorrow']].filter(([key]) => key !== start?.key).map(([key, label]) => (
+            <button key={key} disabled={!!msg} onClick={() => pick(key)} style={{ flex: 1, minHeight: 44, borderRadius: 14, border: '1px solid var(--acc-rim)', background: start ? 'transparent' : '#b9eee2', color: start ? 'var(--ink)' : '#112b34', fontSize: 14, fontWeight: 700, letterSpacing: '.025em' }}>{label}</button>
           ))}
         </div>
         {error && <div role="alert" style={{ marginTop: 10, color: 'var(--ink)', fontSize: 14 }}>{error}</div>}
