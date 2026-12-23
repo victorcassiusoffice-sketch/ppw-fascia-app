@@ -100,7 +100,7 @@ function DayDialog({ t }) {
         {start && (
           <button disabled={!!msg} onClick={() => pick(start.key)} style={{ width: '100%', marginTop: 14, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--acc-rim)', background: '#b9eee2', color: '#112b34', fontSize: 16, fontWeight: 700, lineHeight: 1.35, letterSpacing: '.025em' }}>
             {dayLabel(start.key)}
-            <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }}>{own.open ? 'This plan’s day' : 'Next day with time for it'}{start.away === 0 ? ', today' : ''}</span>
+            <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }}>{own.open ? 'This plan’s day' + (start.away === 0 ? ', today' : '') : start.away === 0 ? 'Today. There is still time.' : 'Next day with time for it'}</span>
           </button>
         )}
         {follows && <p style={{ margin: '10px 0 0', fontSize: 14, lineHeight: 1.45, color: 'var(--ink)' }}>Pick the day it starts. Later steps land on the days after.</p>}

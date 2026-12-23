@@ -1827,34 +1827,48 @@ export function addItemsToToday(items, startKey = null) {
   });
   let deck = state.deckItems;
   let updated = 0;
-  let first = null; // the first day of the cards that were there already
+  let others = false; // the same step also stays at another time, or on other days
+  const met = [];     // the steps that were there already, each with the card that holds it
+  const turn = (it) => (it.repeat === undefined ? 'daily' : it.repeat);
   if (startKey) {
-    // The same step: one title, time, rhythm and link, falling on the same days.
-    // A daily 12:30 from Wednesday already covers the plan opened on Thursday.
-    const same = (it, x) => it.title === x.title && it.time === x.time
-      && (it.repeat === undefined ? 'daily' : it.repeat) === x.repeat && (it.url || '') === (x.url || '')
-      && (itemOnDate(it, x.anchor) || itemOnDate(x, it.anchor));
+    const gap = (it) => (turn(it) === 'once' ? 0 : turn(it) === 'weekly' ? 7 : parseInt(turn(it), 10) || 1);
+    // Every day of `b` is a day of `a` too. A daily 12:30 from Wednesday covers the
+    // same plan opened on Thursday, and covers one shift on Friday.
+    const covers = (a, b) => itemOnDate(a, b.anchor) && (!gap(b) || (gap(a) > 0 && gap(b) % gap(a) === 0));
     added = added.filter((x) => {
-      const mine = deck.filter((it) => same(it, x));
-      if (!mine.length) return true;
-      mine.forEach((it) => { if (it.anchor && (!first || dayDiff(it.anchor, first) < 0)) first = it.anchor; });
-      // Sent again after a change on the planner: another way of taking part, or
-      // an earlier first day. That goes onto the card, and nothing else on it moves.
-      // A later first day does not: the days between may hold ticks, so the answer
-      // says which day the card runs from. "Text · Pulse" is a look the person
-      // picked for the card (EditStackSheet), and theirs stays.
-      const patch = {};
-      if (x.meta && !mine.some((it) => it.meta === x.meta || /^Text · /.test(it.meta || ''))) patch.meta = x.meta;
-      if (mine.every((it) => it.anchor && dayDiff(it.anchor, x.anchor) > 0)) patch.anchor = x.anchor;
-      if (patch.meta || patch.anchor) {
-        // The old version could add a card twice. Both say the new thing, one moves.
-        deck = deck.map((it) => (it === mine[0] ? { ...it, ...patch }
-          : patch.meta && mine.includes(it) ? { ...it, meta: patch.meta } : it));
+      const alike = deck.filter((it) => it.title === x.title && (it.url || '') === (x.url || ''));
+      // "Text · Pulse" is a look the person picked for the card (EditStackSheet).
+      // Theirs stays.
+      const says = (it) => !x.meta || it.meta === x.meta || /^Text · /.test(it.meta || '');
+      // One shift taken another way is a card of its own. The daily one stays as it is.
+      const mine = alike.filter((it) => it.time === x.time
+        && (covers(x, it) || (covers(it, x) && (turn(it) === x.repeat || says(it)))));
+      if (!mine.length) {
+        others = others || alike.some((it) => gap(it) > 0 || dayDiff(it.anchor, todayKey()) >= 0);
+        return true;
+      }
+      // Sent again after a change on the planner: another way of taking part, an
+      // earlier first day, or every day after one shift. The card takes that on and
+      // keeps its ticks. It never starts later or runs less often for it, because the
+      // days between may hold ticks. The answer says how it runs instead. The old
+      // version could add a card twice: both say the new thing, one takes the days.
+      const grows = mine.some((it) => covers(it, x)) ? null : mine.find((it) => turn(it) === x.repeat) || mine[0];
+      const cards = mine.map((it) => (says(it) && it !== grows ? it
+        : { ...it, ...(says(it) ? null : { meta: x.meta }), ...(it === grows ? { anchor: x.anchor, repeat: x.repeat } : null) }));
+      if (cards.some((it, i) => it !== mine[i])) {
+        deck = deck.map((it) => (mine.includes(it) ? cards[mine.indexOf(it)] : it));
         updated += 1;
       }
+      met.push({ x, card: cards.find((it) => covers(it, x)) });
       return false;
     });
   }
+  // What can be said of all of them in one sentence: how often, and since when.
+  const lag = met.map(({ x, card }) => (card.anchor ? dayDiff(card.anchor, x.anchor) : null));
+  const apart = lag.some((d) => d !== lag[0]);
+  const runs = met.length && !apart && met.every(({ card }) => turn(card) === turn(met[0].card))
+    && (lag[0] !== 0 || met.some(({ x, card }) => turn(card) !== x.repeat))
+    ? { repeat: turn(met[0].card), from: met.map(({ card }) => card.anchor).sort(dayDiff)[0] } : null;
   if (premiumGated() && state.deckItems.length + added.length > FREE_STACK_CAP) {
     raiseFreeCapUpsell(added.length);
     return { upsell: true };
@@ -1864,7 +1878,7 @@ export function addItemsToToday(items, startKey = null) {
   if (checked && !writeStacks(deckItems)) return { ok: false, storageError: true };
   setState({ deckItems, lastAddedId: added.length ? added[added.length - 1].id : state.lastAddedId });
   if (!checked) saveStacks();
-  return { ok: true, count: added.length, updated, first };
+  return { ok: true, count: added.length, card: added.length === 1 ? added[0] : null, updated, runs, apart, others };
 }
 /**
  * THE DAY A PLAN WAS MADE FOR (2026-12-23).
@@ -1884,9 +1898,9 @@ export function addItemsToToday(items, startKey = null) {
  *   open   it can still be taken. A shift that began yesterday evening is open
  *          while its steps fall today, and a pause can be a few hours late. Half a
  *          day after its last step a one-off plan is over: at seven on Thursday
- *          evening, Thursday's 02:00 pause belongs to a shift long finished. So is
- *          a plan whose steps repeat differently: put on its old first day, the
- *          one-off steps in it would land in the past and never be seen.
+ *          evening, Thursday's 02:00 pause belongs to a shift long finished. A plan
+ *          whose steps repeat differently is over once its first day is: put on that
+ *          day, a one-off step in it would land in the past and never be seen.
  *   spans  it runs past its first day, or repeats
  *   next   for a plan that is over: the first day that still has time for it,
  *          today, or tomorrow once its first step has gone by.
@@ -1895,11 +1909,15 @@ export function planStart(plan) {
   const { start } = routineMeta(plan);
   if (!start || !Array.isArray(plan.items) || !plan.items.length) return null;
   const days = plan.items.map((it) => normOffset(it?.dayOffset ?? it?._day ?? 0, SHARE_MAX_OFFSET));
-  // Minutes from the start of the plan's first day. A step with no time has all day.
-  const steps = plan.items.map((it, i) => {
-    const [h, m] = (normTime(it?.time) || '24:00').split(':').map(Number);
+  // Minutes from the start of the plan's first day. A step with no time has all day
+  // to be taken, and lands where addItemsToToday puts it: 09:00, then every half hour.
+  const minutes = (it, i, untimed) => {
+    const time = normTime(it?.time);
+    const [h, m] = time ? time.split(':').map(Number) : [0, untimed];
     return days[i] * 1440 + h * 60 + m;
-  });
+  };
+  const ends = Math.max(...plan.items.map((it, i) => minutes(it, i, 1440)));
+  const begins = Math.min(...plan.items.map((it, i) => minutes(it, i, 540 + i * 30)));
   const last = Math.max(...days);
   const rhythm = [...new Set(plan.items.map((it) => it?.repeat || 'once'))];
   const repeats = rhythm.some((r) => r !== 'once');
@@ -1910,12 +1928,12 @@ export function planStart(plan) {
   if (every && away + last < 0) away += Math.ceil(-(away + last) / every) * every;
   const now = new Date();
   const minute = now.getHours() * 60 + now.getMinutes();
-  const late = minute - away * 1440 - Math.max(...steps);
+  const late = minute - away * 1440 - ends;
   const spans = last > 0 || repeats;
-  const wait = minute < Math.min(...steps) ? 0 : 1;
+  const wait = minute < begins ? 0 : 1;
   return {
     key: dateKeyFromOffset(away), away, last,
-    open: every > 0 || (away + last >= 0 && late < 720),
+    open: every > 0 || (rhythm.length > 1 ? away + Math.min(...days) >= 0 : away + last >= 0 && late < 720),
     spans,
     next: { key: dateKeyFromOffset(wait), away: wait, last, spans },
   };

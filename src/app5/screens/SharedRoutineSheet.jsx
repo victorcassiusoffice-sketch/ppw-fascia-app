@@ -53,7 +53,7 @@ import {
   createRoutine, routineItemsForSave, addItemsToToday, routineToLink, repeatLabel,
   anySheetOpen, routineMeta, openSchedule, planStart, openStackForDate, setState,
 } from '../store5.js';
-import { dayLabel, dayDiff, dateKeyFromOffset, keyToDate } from '../daykey.js';
+import { dayLabel, dateKeyFromOffset, keyToDate } from '../daykey.js';
 import { isStandalone, isIOS } from '../../lib/installPrompt.js';
 
 const btnPrimary = { width: '100%', minHeight: 48, borderRadius: 15, border: '1px solid var(--acc-rim)', background: 'var(--acc-surf)', color: 'var(--acc-ink)', fontWeight: 600, fontSize: 14.5, textShadow: 'var(--label-shadow)', boxShadow: 'var(--acc-glow)' };
@@ -76,7 +76,8 @@ export default function SharedRoutineSheet() {
   // so the acknowledgement cannot live in the share itself. Unlike the .md draft
   // (AddSheet), there is no surrounding sheet left to print "Saved …" into, so
   // this holds it for one beat.
-  // { kind: 'routine', id, name, existing } | { kind: 'added', count, updated, there, first, later, start }
+  // { kind: 'routine', id, name, existing }
+  // | { kind: 'added', there, start, ...what addItemsToToday answered }
   const [ack, setAck] = React.useState(null);
   // Tell the app this layer still owns the screen, so nothing opens on top.
   React.useEffect(() => {
@@ -113,21 +114,24 @@ export default function SharedRoutineSheet() {
       ? ack.count ? `${ack.count} stack${ack.count === 1 ? '' : 's'} added ${start?.spans ? 'from' : 'to'} ${day}`
         : ack.updated ? `${ack.updated} stack${ack.updated === 1 ? '' : 's'} updated` : 'Already on your Stack'
       : ack.existing ? `“${ack.name}” is already in your Routines` : `Saved “${ack.name}” to your Routines`;
-    // A card can have begun before the day this plan names: the plan was put off,
-    // or it is weekly and this is its next turn. Say which day it runs from.
-    const since = start && ack.first && dayDiff(ack.first, start.key) < 0 ? dayLabel(ack.first) : null;
-    const one = ack.updated + ack.there === 1;
-    const body = ack.kind === 'added'
-      ? !ack.count ? (since && (ack.later || !ack.updated) ? `${one ? 'It runs' : 'They run'} from ${since}. `
-          : ack.updated ? (one ? 'It now matches this plan. ' : 'They now match this plan. ')
-          : start?.away > 0 ? `This plan starts ${day}. ` : '')
-          + (since && ack.later ? `To start on ${day} instead, delete ${one ? 'that one' : 'those'}, then open this plan again.` : 'Nothing was added twice.')
-        : (start?.away > 0 ? 'Each one shows on its own day, at its own time.'
-          : ack.count === 1 ? 'It is on your Stack now, at the time it was sent for.'
-          : start ? 'They are on your Stack now, each at the time it was sent for.'
+    // A card that was there can run differently from the plan that was opened: the
+    // plan was put off, one shift was sent after every day, or this is its next turn.
+    // Say how it runs and leave it there. The planner moves a saved daily plan to
+    // today by itself, so advice to delete a card and start again cost good cards.
+    const runs = ack.runs && repeatLabel(ack.runs.repeat).toLowerCase() + (ack.runs.from ? ' from ' + dayLabel(ack.runs.from) : '');
+    const { card } = ack;
+    const once = card?.repeat === 'once';
+    const on = card && (card.anchor === dateKeyFromOffset(0) ? (once ? 'today' : 'from today') : (once ? 'for ' : 'from ') + dayLabel(card.anchor));
+    const body = ack.kind !== 'added' ? 'Pick a day now or come back to Library → Routines later.'
+      : !ack.count
+        ? (runs ? `You have it ${runs}. ` : ack.apart ? 'They start on different days. '
+          : ack.updated ? (ack.updated === 1 ? 'It now matches this plan. ' : 'They now match this plan. ')
+          : start?.away > 0 ? `This plan starts ${day}. ` : '') + 'Nothing was added twice.'
+        : (card ? `It is on your Stack ${on}, at ${card.time}.`
+          : start ? `They are on your Stack, each ${start.last ? 'on its own day, ' : ''}at its own time.`
           : 'They are on your Stack now, each on the day and time it was sent for.')
-          + (ack.updated ? ` ${ack.updated} updated.` : '') + (ack.there ? ` ${ack.there} already there${since ? ', from ' + since : ''}.` : '')
-      : 'Pick a day now or come back to Library → Routines later.';
+          + (ack.updated ? ` ${ack.updated} updated.` : '') + (ack.there ? ` ${ack.there} already there${runs ? ', ' + runs : ''}.` : '')
+          + (ack.others ? ' What you added before is still there.' : '');
     return (
       <div style={{ position: 'absolute', inset: 0, zIndex: 45, display: 'flex', alignItems: 'flex-end' }}>
         <div onClick={() => setAck(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(30,38,52,.35)', animation: 'ppwFade .3s ease both' }} />
@@ -211,6 +215,8 @@ export default function SharedRoutineSheet() {
   // The day this plan was made for, or null when it names none.
   const when = planStart(pending);
   const day0 = when && dayLabel(when.key);
+  // A repeating plan whose first day is behind it stands at its next turn.
+  const moved = when && when.key !== routineMeta(pending).start;
   const repeats = items.some((it) => (it.repeat || 'once') !== 'once');
   const addTo = (start) => `Add ${start.spans ? 'from' : 'to'} ${dayLabel(start.key)}`;
 
@@ -250,7 +256,7 @@ export default function SharedRoutineSheet() {
     // every tap (addItemsToToday mints fresh ids and never dedupes, so a
     // two-stack programme became W1, W2, W1, W2 — and on the free tier the
     // duplicates ate the 10-stack cap).
-    if (r && r.ok) { setAck({ kind: 'added', count: r.count, updated: r.updated, there: n - r.count - r.updated, first: r.first, later: !!r.first && dayDiff(routineMeta(pending).start, r.first) > 0, start }); clearPendingShare(); return; }
+    if (r && r.ok) { setAck({ ...r, kind: 'added', there: n - r.count - r.updated, start }); clearPendingShare(); return; }
     if (r && r.storageError) { setMsg('This device could not save the plan. Check browser storage and try again.'); return; }
     // { upsell: true } — the free cap counts the WHOLE batch and imported
     // nothing, so saying nothing here would read as a broken button. The
@@ -303,7 +309,7 @@ export default function SharedRoutineSheet() {
         <div style={{ marginTop: 3, fontSize: 12.5, color: 'var(--dim)' }}>{n} stack{n === 1 ? '' : 's'} · {!when ? 'shared with you'
           : !when.open ? (repeats ? 'started ' : 'was for ') + day0
           : when.away < 0 ? 'started ' + day0
-          : when.away > 0 ? 'starts ' + day0 : 'starts today, ' + day0}</div>
+          : (moved ? 'next one ' : 'starts ') + (when.away > 0 ? '' : 'today, ') + day0}</div>
 
         {/* ROUTINE FORMAT v2 (2026-11-03): who sent it, what it addresses, which
             version. A v1 link carries none of these and prints nothing here. */}
