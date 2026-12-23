@@ -8,10 +8,13 @@ export function transport(row){
   const packet=link.slice(link.indexOf('#r='))
   const checked=parseRoutineLink(packet)
   if(!checked.ok||checked.dropped||checked.items.length!==row.items.length)return null
+  // A plan with a start day is counted from its first step. Edit out the step on
+  // its first day and the rest move up on the wire, with the start day.
+  const lead=routineMeta(row).start?Math.min(...row.items.map(x=>x.dayOffset||x._day||0)):0
   for(let i=0;i<row.items.length;i++){
     const a=row.items[i],b=checked.items[i]
     if(a.title.trim()!==b.title||(a.time&&a.time!==b.time)||(a.repeat&&a.repeat!==b.repeat)
-      ||(a.dayOffset||a._day||0)!==b._day||(a.url&&a.url!==b.url)||a.note||a.description||a.text)return null
+      ||(a.dayOffset||a._day||0)-lead!==b._day||(a.url&&a.url!==b.url)||a.note||a.description||a.text)return null
   }
   // Link parsing derives the thumbnail for videos. Compare canonical copies
   // with this field present on both devices, including the first transfer.

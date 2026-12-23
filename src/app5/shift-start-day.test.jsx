@@ -9,6 +9,10 @@
 //   2. "Seated movement" was not on the sheet where the person decides;
 //   3. the same plan could arrive by both doors and be added twice.
 //
+// Five readers then tried to break the mend. What they found is pinned here too:
+// a changed plan sent again, a repeating plan opened on a later day, and the
+// evening after a night shift.
+//
 // The clock is set in every test. A rule about dates that only holds on the day
 // it was written is not a rule.
 
@@ -152,10 +156,29 @@ describe('which day that is, seen from today', () => {
     expect(planStart(plan('2026-12-23', 'weekly', [0, 1]))).toMatchObject({ key: '2027-1-13', away: -1, open: true });
   });
 
-  it('leaves a passed plan alone when its steps repeat differently', () => {
+  it('keeps its own day when its steps repeat differently, and is not over while one still runs', () => {
     at(2027, 1, 9);
     const mixed = { start: '2026-12-23', items: [{ title: 'a', repeat: 'weekly' }, { title: 'b', repeat: 'once' }] };
-    expect(planStart(mixed)).toMatchObject({ key: '2026-12-23', open: false });
+    expect(planStart(mixed)).toMatchObject({ key: '2026-12-23', open: true });
+  });
+
+  it('is over half a day after its last step, not at the turn of the date', () => {
+    const pause = (time, start = '2026-12-23') => ({ start, items: [{ title: 'a', time }] });
+    at(2026, 12, 23, 15);
+    expect(planStart(pause('10:30')).open).toBe(true);           // a few hours late is still that day
+    expect(planStart(pause(undefined)).open).toBe(true);
+    at(2026, 12, 23, 13, 59);
+    expect(planStart(pause('02:00')).open).toBe(true);
+    at(2026, 12, 23, 14);
+    expect(planStart(pause('02:00')).open).toBe(false);          // last night's shift
+  });
+
+  it('names the next day that still has time for a plan that is over', () => {
+    at(2026, 12, 28, 12);
+    const over = (time, d) => planStart({ start: '2026-12-23', items: [{ title: 'a', time, _day: d }] }).next;
+    expect(over('23:30')).toMatchObject({ key: '2026-12-28', away: 0 });
+    expect(over('10:30')).toMatchObject({ key: '2026-12-29', away: 1 });
+    expect(over('02:00', 1)).toMatchObject({ key: '2026-12-28', away: 0 });
   });
 
   it('names the year only when it is not this one', () => {
@@ -225,14 +248,36 @@ describe('the sheet for a plan with its own day', () => {
     expect(getState().screen).toBe('stack');
   });
 
-  it('says when the day has passed, and falls back to what it always offered', () => {
+  it('says when the day has passed, and offers the next one that has time for it', () => {
     at(2026, 12, 28);
     held(NIGHT);
     render(<SharedRoutineSheet />);
     expect(screen.getByText('2 stacks · was for Wed 23 Dec')).toBeTruthy();
-    expect(screen.getByText(/That day has passed/)).toBeTruthy();
-    fireEvent.click(screen.getByText('Add all to today'));
+    expect(screen.getByText('That time has passed. Save the plan to use again, or start it on Mon 28 Dec.')).toBeTruthy();
+    fireEvent.click(screen.getByText('Add from Mon 28 Dec'));
     expect(getState().deckItems.map((x) => x.anchor)).toEqual(['2026-12-28', '2026-12-29']);
+    // It used to add "each on the day it was sent for", which was no longer so.
+    expect(screen.getByText('They are on your Stack now, each at the time it was sent for.')).toBeTruthy();
+  });
+
+  // Seven in the evening after the shift. The date of the 02:00 pause is still
+  // today's, so the sheet used to offer the finished shift as if it lay ahead.
+  it('gives the evening after a night shift the night to come', () => {
+    at(2026, 12, 24, 19);
+    held(NIGHT);
+    const two = render(<SharedRoutineSheet />);
+    expect(screen.getByText('2 stacks · was for Wed 23 Dec')).toBeTruthy();
+    fireEvent.click(screen.getByText('Add from Thu 24 Dec'));
+    expect(getState().deckItems.map((x) => [x.time, x.anchor])).toEqual([['23:30', '2026-12-24'], ['02:00', '2026-12-25']]);
+    two.unmount();
+
+    setState({ deckItems: [] });
+    held({ ...NIGHT, i: [NIGHT.i[1]] });
+    render(<SharedRoutineSheet />);
+    expect(screen.getByText('1 stack · was for Thu 24 Dec')).toBeTruthy();
+    fireEvent.click(screen.getByText('Add to Fri 25 Dec'));
+    expect(getState().deckItems.map((x) => [x.time, x.anchor])).toEqual([['02:00', '2026-12-25']]);
+    expect(screen.getByText('Open Fri 25 Dec')).toBeTruthy();
   });
 
   it('keeps a weekly plan on its weekday', () => {
@@ -281,6 +326,82 @@ describe('the sheet for a plan with its own day', () => {
     fireEvent.click(screen.getByText('Done'));
     await act(async () => { await new Promise((r) => setTimeout(r, 900)); });
     expect(screen.getByText('Your Stack — the real one.')).toBeTruthy();
+  });
+});
+
+describe('the same plan, opened again', () => {
+  const take = (wire, button) => { cleanup(); held(wire); render(<SharedRoutineSheet />); fireEvent.click(screen.getByText(button)); };
+  const every = (r, s = DAY.s) => ({ ...DAY, s, i: DAY.i.map((x) => ({ ...x, r })) });
+  const taking = (m) => ({ ...DAY, i: [{ ...DAY.i[0], m }] });
+
+  // The planner sends one neutral title whichever way someone takes part. Going
+  // from seated to watching was thrown away as "already there".
+  it('puts a changed way of taking part on the card that is there', () => {
+    const own = { id: 'own', title: 'My own walk', time: '10:30', anchor: '2026-12-23', repeat: 'once', meta: 'slowly' };
+    setState({ deckItems: [own] });
+    take(DAY, 'Add to Wed 23 Dec');
+    const id = getState().deckItems[1].id;
+    take(taking('Watch or imagine'), 'Add to Wed 23 Dec');
+    expect(screen.getByText('1 stack updated')).toBeTruthy();
+    expect(screen.getByText('It now matches this plan. Nothing was added twice.')).toBeTruthy();
+    expect(getState().deckItems[0]).toEqual(own);
+    expect(getState().deckItems.slice(1).map((x) => [x.id, x.meta])).toEqual([[id, 'Watch or imagine']]);
+    expect(JSON.parse(localStorage.getItem(LS('stacks'))).d.map((x) => x.meta)).toEqual(['slowly', 'Watch or imagine']);
+    // and the same plan once more changes nothing
+    take(taking('Watch or imagine'), 'Add to Wed 23 Dec');
+    expect(screen.getByText('Already on your Stack')).toBeTruthy();
+  });
+
+  it('keeps what a card says when the plan says nothing about it', () => {
+    take(DAY, 'Add to Wed 23 Dec');
+    take(taking(undefined), 'Add to Wed 23 Dec');
+    expect(screen.getByText('Already on your Stack')).toBeTruthy();
+    expect(getState().deckItems.map((x) => x.meta)).toEqual(['Seated movement']);
+  });
+
+  it.each([['daily', 24, 'Thu 24 Dec'], ['weekly', 30, 'Wed 30 Dec']])('does not double a %s plan opened on a later day', (r, date, day) => {
+    take(every(r), 'Add from Wed 23 Dec');
+    at(2026, 12, date, 7);
+    take(every(r), 'Add from ' + day);
+    expect(screen.getByText('Already on your Stack')).toBeTruthy();
+    expect(getState().deckItems.length).toBe(1);
+    expect(itemsForDate('2026-12-' + date).length).toBe(1);
+  });
+
+  it('starts a repeating plan sooner instead of doubling it', () => {
+    take(every('daily', '2026-12-25'), 'Add from Fri 25 Dec');
+    take(every('daily'), 'Add from Wed 23 Dec');
+    expect(screen.getByText('1 stack updated')).toBeTruthy();
+    expect(getState().deckItems.map((x) => x.anchor)).toEqual(['2026-12-23']);
+  });
+
+  it('still takes a one-off on two days, and weekly on two weekdays', () => {
+    take(DAY, 'Add to Wed 23 Dec');
+    take(every('once', '2026-12-25'), 'Add to Fri 25 Dec');
+    take(every('weekly'), 'Add from Wed 23 Dec');
+    take(every('weekly', '2026-12-25'), 'Add from Fri 25 Dec');
+    expect(getState().deckItems.map((x) => [x.repeat, x.anchor])).toEqual([
+      ['once', '2026-12-23'], ['once', '2026-12-25'], ['weekly', '2026-12-23'], ['weekly', '2026-12-25'],
+    ]);
+  });
+
+  it('does not say a plan starts when it already has', () => {
+    at(2026, 12, 24, 0, 30);
+    take(NIGHT, 'Add from Wed 23 Dec');
+    take(NIGHT, 'Add from Wed 23 Dec');
+    expect(screen.getByText('Nothing was added twice.')).toBeTruthy();
+    expect(screen.queryByText(/This plan starts/)).toBeNull();
+  });
+});
+
+describe('a saved plan that is edited', () => {
+  it('still moves to another device once its first-day step is taken out', () => {
+    const r = parseRoutineLink(payload(NIGHT));
+    const saved = createRoutine(r.name, routineItemsForSave(r.items), routineMeta(r), true);
+    updateRoutine(saved.id, { items: getState().routines[0].items.slice(1) });
+    const wire = transport(getState().routines[0]);
+    expect(parseRoutineLink(wire)).toMatchObject({ ok: true, start: '2026-12-24' });
+    expect(examine(wire, getState().routines).match).toBeTruthy();
   });
 });
 

@@ -76,7 +76,7 @@ export default function SharedRoutineSheet() {
   // so the acknowledgement cannot live in the share itself. Unlike the .md draft
   // (AddSheet), there is no surrounding sheet left to print "Saved …" into, so
   // this holds it for one beat.
-  // { kind: 'routine', id, name, existing } | { kind: 'added', count, there, start }
+  // { kind: 'routine', id, name, existing } | { kind: 'added', count, updated, there, start }
   const [ack, setAck] = React.useState(null);
   // Tell the app this layer still owns the screen, so nothing opens on top.
   React.useEffect(() => {
@@ -110,14 +110,17 @@ export default function SharedRoutineSheet() {
     const { start } = ack;
     const day = start ? dayLabel(start.key) : 'today';
     const title = ack.kind === 'added'
-      ? ack.count ? `${ack.count} stack${ack.count === 1 ? '' : 's'} added ${start?.spans ? 'from' : 'to'} ${day}` : 'Already on your Stack'
+      ? ack.count ? `${ack.count} stack${ack.count === 1 ? '' : 's'} added ${start?.spans ? 'from' : 'to'} ${day}`
+        : ack.updated ? `${ack.updated} stack${ack.updated === 1 ? '' : 's'} updated` : 'Already on your Stack'
       : ack.existing ? `“${ack.name}” is already in your Routines` : `Saved “${ack.name}” to your Routines`;
     const body = ack.kind === 'added'
-      ? !ack.count ? `This plan starts ${day}. Nothing was added twice.`
+      ? !ack.count ? (ack.updated ? (ack.updated === 1 ? 'It now matches this plan. ' : 'They now match this plan. ')
+          : start?.away > 0 ? `This plan starts ${day}. ` : '') + 'Nothing was added twice.'
         : (start?.away > 0 ? 'Each one shows on its own day, at its own time.'
           : ack.count === 1 ? 'It is on your Stack now, at the time it was sent for.'
+          : start ? 'They are on your Stack now, each at the time it was sent for.'
           : 'They are on your Stack now, each on the day and time it was sent for.')
-          + (ack.there ? ` ${ack.there} already there.` : '')
+          + (ack.updated ? ` ${ack.updated} updated.` : '') + (ack.there ? ` ${ack.there} already there.` : '')
       : 'Pick a day now or come back to Library → Routines later.';
     return (
       <div style={{ position: 'absolute', inset: 0, zIndex: 45, display: 'flex', alignItems: 'flex-end' }}>
@@ -202,6 +205,7 @@ export default function SharedRoutineSheet() {
   // The day this plan was made for, or null when it names none.
   const when = planStart(pending);
   const day0 = when && dayLabel(when.key);
+  const addTo = (start) => `Add ${start.spans ? 'from' : 'to'} ${dayLabel(start.key)}`;
 
   const onSave = () => {
     // routineItemsForSave is not optional: these are PARSED items carrying the
@@ -228,7 +232,8 @@ export default function SharedRoutineSheet() {
     setMsg('Saving a routine is part of Premium — the programme stays here until you decide.');
   };
 
-  // `start` is the plan's own day. Left out, everything counts from today.
+  // `start` is the plan's own day, or the next one with time for it. Left out,
+  // everything counts from today.
   const onAdd = (start) => {
     const r = addItemsToToday(items, start?.key);
     // ADDING IS AN ANSWER, exactly as saving is. This used to set a message and
@@ -238,7 +243,7 @@ export default function SharedRoutineSheet() {
     // every tap (addItemsToToday mints fresh ids and never dedupes, so a
     // two-stack programme became W1, W2, W1, W2 — and on the free tier the
     // duplicates ate the 10-stack cap).
-    if (r && r.ok) { setAck({ kind: 'added', count: r.count, there: n - r.count, start }); clearPendingShare(); return; }
+    if (r && r.ok) { setAck({ kind: 'added', count: r.count, updated: r.updated, there: n - r.count - r.updated, start }); clearPendingShare(); return; }
     if (r && r.storageError) { setMsg('This device could not save the plan. Check browser storage and try again.'); return; }
     // { upsell: true } — the free cap counts the WHOLE batch and imported
     // nothing, so saying nothing here would read as a broken button. The
@@ -360,14 +365,14 @@ export default function SharedRoutineSheet() {
         </div>
 
         {/* Shown to everyone on purpose. The store answers for the free tier. */}
-        {when && !when.open && <p style={{ margin: '14px 0 0', fontSize: 13.5, lineHeight: 1.5, color: 'var(--ink)' }}>That day has passed. Save the plan to use again, or add it to today.</p>}
+        {when && !when.open && <p style={{ margin: '14px 0 0', fontSize: 13.5, lineHeight: 1.5, color: 'var(--ink)' }}>That time has passed. Save the plan to use again, or start it on {dayLabel(when.next.key)}.</p>}
         {when?.open
-          ? <button onClick={() => onAdd(when)} style={{ ...btnPrimary, marginTop: 16 }}>Add {when.spans ? 'from' : 'to'} {day0}</button>
+          ? <button onClick={() => onAdd(when)} style={{ ...btnPrimary, marginTop: 16 }}>{addTo(when)}</button>
           : <button onClick={onSave} style={{ ...btnPrimary, marginTop: 16 }}>Save to my Routines</button>}
         <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
           {when?.open
             ? <button onClick={onSave} style={{ ...btnQuiet, color: 'var(--ink)' }}>Save to my Routines</button>
-            : <button onClick={() => onAdd()} style={{ ...btnQuiet, color: 'var(--ink)' }}>Add all to today</button>}
+            : <button onClick={() => onAdd(when?.next)} style={{ ...btnQuiet, color: 'var(--ink)' }}>{when ? addTo(when.next) : 'Add all to today'}</button>}
           {/* "Not now" means not now. It used to mean "forget this permanently",
               which is not what those words say and not what the quietest button
               on a sheet should do — so it hides, and the chip brings it back. */}

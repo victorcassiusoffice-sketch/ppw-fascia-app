@@ -1795,10 +1795,10 @@ export function shareSheetUp(s = state) {
 // Free tier: respects the 10-stack cap → upsell.
 //
 // `startKey` (2026-12-23) is the plan's own start day, from planStart below.
-// Offsets then count from that day instead of from today, a step already on its
-// day is not added a second time (the same plan can arrive straight from the
-// planner and again through Atlas Bod), and the write is checked before anyone
-// is told it worked. Without it nothing here changes.
+// Offsets then count from that day instead of from today, a step that is already
+// there is not added a second time (the same plan can arrive straight from the
+// planner and again through Atlas Bod, or be opened again next week), and the
+// write is checked before anyone is told it worked. Without it nothing here changes.
 export function addItemsToToday(items, startKey = null) {
   const base = 9 * 60;
   const from = startKey ? keyToDate(startKey) : undefined;
@@ -1825,21 +1825,39 @@ export function addItemsToToday(items, startKey = null) {
       repeat: item.repeat || 'once',
     };
   });
+  let deck = state.deckItems;
+  let updated = 0;
   if (startKey) {
-    const same = (x) => JSON.stringify([x.title, x.time, x.anchor && normDayKey(x.anchor), x.repeat, x.url || '']);
-    const there = new Set(state.deckItems.map(same));
-    added = added.filter((x) => !there.has(same(x)));
+    // The same step: one title, time, rhythm and link, falling on the same days.
+    // A daily 12:30 from Wednesday already covers the plan opened on Thursday.
+    const same = (it, x) => it.title === x.title && it.time === x.time
+      && (it.repeat === undefined ? 'daily' : it.repeat) === x.repeat && (it.url || '') === (x.url || '')
+      && (itemOnDate(it, x.anchor) || itemOnDate(x, it.anchor));
+    added = added.filter((x) => {
+      const mine = deck.filter((it) => same(it, x));
+      if (!mine.length) return true;
+      // Sent again after a change on the planner: another way of taking part, or
+      // an earlier first day. That goes onto the card, and nothing else on it moves.
+      const patch = {};
+      if (x.meta && !mine.some((it) => it.meta === x.meta)) patch.meta = x.meta;
+      if (mine.every((it) => it.anchor && dayDiff(it.anchor, x.anchor) > 0)) patch.anchor = x.anchor;
+      if (patch.meta || patch.anchor) {
+        deck = deck.map((it) => (it === mine[0] ? { ...it, ...patch } : it));
+        updated += 1;
+      }
+      return false;
+    });
   }
   if (premiumGated() && state.deckItems.length + added.length > FREE_STACK_CAP) {
     raiseFreeCapUpsell(added.length);
     return { upsell: true };
   }
-  const deckItems = [...state.deckItems, ...added];
+  const deckItems = [...deck, ...added];
   const checked = startKey && !isDemo();
   if (checked && !writeStacks(deckItems)) return { ok: false, storageError: true };
   setState({ deckItems, lastAddedId: added.length ? added[added.length - 1].id : state.lastAddedId });
   if (!checked) saveStacks();
-  return { ok: true, count: added.length };
+  return { ok: true, count: added.length, updated };
 }
 /**
  * THE DAY A PLAN WAS MADE FOR (2026-12-23).
@@ -1851,29 +1869,46 @@ export function addItemsToToday(items, startKey = null) {
  *
  * → null when the plan names no day: every routine built by hand, and every
  *   link made before this. Those behave exactly as they did.
- * → { key, away, last, open, spans }
+ * → { key, away, last, open, spans, next }
  *   key    the day to start on. A plan that repeats and began in the past moves
  *          on in its own rhythm, so a Wednesday plan stays on Wednesdays.
  *   away   days from today. Below 0 is a shift that has already begun.
  *   last   the latest day offset in the plan
- *   open   some of it still lands today or later. A shift that began yesterday
- *          evening is open while its steps fall today.
+ *   open   it can still be taken. A shift that began yesterday evening is open
+ *          while its steps fall today, and a pause can be a few hours late. Half a
+ *          day after its last step a one-off plan is over: at seven on Thursday
+ *          evening, Thursday's 02:00 pause belongs to a shift long finished.
  *   spans  it runs past its first day, or repeats
+ *   next   for a plan that is over: the first day that still has time for it,
+ *          today, or tomorrow once its first step has gone by.
  */
 export function planStart(plan) {
   const { start } = routineMeta(plan);
   if (!start || !Array.isArray(plan.items) || !plan.items.length) return null;
-  const last = Math.max(...plan.items.map((it) => normOffset(it?.dayOffset ?? it?._day ?? 0, SHARE_MAX_OFFSET)));
+  const days = plan.items.map((it) => normOffset(it?.dayOffset ?? it?._day ?? 0, SHARE_MAX_OFFSET));
+  // Minutes from the start of the plan's first day. A step with no time has all day.
+  const steps = plan.items.map((it, i) => {
+    const [h, m] = (normTime(it?.time) || '24:00').split(':').map(Number);
+    return days[i] * 1440 + h * 60 + m;
+  });
+  const last = Math.max(...days);
   const rhythm = [...new Set(plan.items.map((it) => it?.repeat || 'once'))];
+  const repeats = rhythm.some((r) => r !== 'once');
   // Days between repeats. 0 for a one-off, and for a plan whose steps repeat
   // differently: no single move keeps all of those in step.
   const every = rhythm.length > 1 || rhythm[0] === 'once' ? 0 : rhythm[0] === 'weekly' ? 7 : parseInt(rhythm[0], 10) || 1;
   let away = dayDiff(start, todayKey());
   if (every && away + last < 0) away += Math.ceil(-(away + last) / every) * every;
+  const now = new Date();
+  const minute = now.getHours() * 60 + now.getMinutes();
+  const late = minute - away * 1440 - Math.max(...steps);
+  const spans = last > 0 || repeats;
+  const wait = minute < Math.min(...steps) ? 0 : 1;
   return {
     key: dateKeyFromOffset(away), away, last,
-    open: away + last >= 0,
-    spans: last > 0 || rhythm.some((r) => r !== 'once'),
+    open: repeats || (away + last >= 0 && late < 720),
+    spans,
+    next: { key: dateKeyFromOffset(wait), away: wait, last, spans },
   };
 }
 // Put a saved routine on the calendar, STARTING at the given date — honouring
