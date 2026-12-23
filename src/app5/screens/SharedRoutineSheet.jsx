@@ -118,20 +118,28 @@ export default function SharedRoutineSheet() {
     // plan was put off, one shift was sent after every day, or this is its next turn.
     // Say how it runs and leave it there. The planner moves a saved daily plan to
     // today by itself, so advice to delete a card and start again cost good cards.
-    const runs = ack.runs && repeatLabel(ack.runs.repeat).toLowerCase() + (ack.runs.from ? ' from ' + dayLabel(ack.runs.from) : '');
-    const { card } = ack;
+    const { card, others = [] } = ack;
+    const today = dateKeyFromOffset(0);
+    const how = (repeat, from) => repeatLabel(repeat).toLowerCase() + (from ? ' from ' + dayLabel(from) : '');
+    const runs = ack.runs && how(ack.runs.repeat, ack.runs.from);
     const once = card?.repeat === 'once';
-    const on = card && (card.anchor === dateKeyFromOffset(0) ? (once ? 'today' : 'from today') : (once ? 'for ' : 'from ') + dayLabel(card.anchor));
+    const on = card && (card.anchor === today ? (once ? 'today' : 'from today') : (once ? 'for ' : 'from ') + dayLabel(card.anchor));
+    // The step can also stay at another time or on other days, from before. One such
+    // card is named, so nobody has to go and look for it.
+    const [old] = others;
+    const single = ack.count + ack.updated + ack.there === 1;
+    const also = !old ? '' : !single || others.length > 1 ? 'What you added for other times or days is still there. '
+      : `You also have it ${old.repeat !== 'once' ? how(old.repeat, old.anchor) : old.anchor === today ? 'today' : 'on ' + dayLabel(old.anchor)}, at ${old.time}. `;
     const body = ack.kind !== 'added' ? 'Pick a day now or come back to Library → Routines later.'
       : !ack.count
-        ? (runs ? `You have it ${runs}. ` : ack.apart ? 'They start on different days. '
+        ? (runs ? `You have it ${runs}${old && single ? ', at ' + ack.runs.at : ''}. ` : ack.apart ? 'They run on different days. '
           : ack.updated ? (ack.updated === 1 ? 'It now matches this plan. ' : 'They now match this plan. ')
-          : start?.away > 0 ? `This plan starts ${day}. ` : '') + 'Nothing was added twice.'
+          : start?.away > 0 ? `This plan starts ${day}. ` : '') + also + 'Nothing was added twice.'
         : (card ? `It is on your Stack ${on}, at ${card.time}.`
           : start ? `They are on your Stack, each ${start.last ? 'on its own day, ' : ''}at its own time.`
           : 'They are on your Stack now, each on the day and time it was sent for.')
           + (ack.updated ? ` ${ack.updated} updated.` : '') + (ack.there ? ` ${ack.there} already there${runs ? ', ' + runs : ''}.` : '')
-          + (ack.others ? ' What you added before is still there.' : '');
+          + (also && ' ' + also.trim());
     return (
       <div style={{ position: 'absolute', inset: 0, zIndex: 45, display: 'flex', alignItems: 'flex-end' }}>
         <div onClick={() => setAck(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(30,38,52,.35)', animation: 'ppwFade .3s ease both' }} />

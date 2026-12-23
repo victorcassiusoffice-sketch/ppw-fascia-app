@@ -1827,34 +1827,53 @@ export function addItemsToToday(items, startKey = null) {
   });
   let deck = state.deckItems;
   let updated = 0;
-  let others = false; // the same step also stays at another time, or on other days
-  const met = [];     // the steps that were there already, each with the card that holds it
+  let others = [];  // the same steps at another time or on other days, still to come
+  const met = [];   // the steps that were there already, each with the card that holds it
   const turn = (it) => (it.repeat === undefined ? 'daily' : it.repeat);
   if (startKey) {
+    const plan = added;
+    const kept = []; // every card that holds one of the plan's steps
+    const alike = (it, x) => it.title === x.title && (it.url || '') === (x.url || '');
     const gap = (it) => (turn(it) === 'once' ? 0 : turn(it) === 'weekly' ? 7 : parseInt(turn(it), 10) || 1);
     // Every day of `b` is a day of `a` too. A daily 12:30 from Wednesday covers the
     // same plan opened on Thursday, and covers one shift on Friday.
     const covers = (a, b) => itemOnDate(a, b.anchor) && (!gap(b) || (gap(a) > 0 && gap(b) % gap(a) === 0));
-    added = added.filter((x) => {
-      const alike = deck.filter((it) => it.title === x.title && (it.url || '') === (x.url || ''));
+    // The planner sets the prompts of one break a minute apart, so one prompt more or
+    // less moves the rest along. A card is still the same step when the break it came
+    // in and the plan's break share a minute. Any other time is one the person chose,
+    // and gets a card of its own: that may be a second break, or a second time agreed
+    // with a clinician.
+    const minute = (it) => { const [h, m] = (normTime(it.time) || '').split(':'); return h * 60 + +m; };
+    const far = (it, x) => Math.abs(minute(it) - minute(x));
+    const taken = new Set(plan.map(minute));
+    const edge = (m, by) => { while (taken.has(m + by)) m += by; return m; };
+    const slid = (it, x) => far(it, x) < 10 && !kept.includes(it)
+      && !plan.some((y) => alike(it, y) && y.time === it.time)
+      && state.deckItems.some((c) => c.anchor === it.anchor && turn(c) === turn(it)
+        && minute(c) >= edge(minute(x), -1) && minute(c) <= edge(minute(x), 1));
+    added = plan.filter((x) => {
       // "Text · Pulse" is a look the person picked for the card (EditStackSheet).
       // Theirs stays.
       const says = (it) => !x.meta || it.meta === x.meta || /^Text · /.test(it.meta || '');
       // One shift taken another way is a card of its own. The daily one stays as it is.
-      const mine = alike.filter((it) => it.time === x.time
+      const fits = deck.filter((it) => alike(it, x) && (it.time === x.time || slid(it, x))
         && (covers(x, it) || (covers(it, x) && (turn(it) === x.repeat || says(it)))));
-      if (!mine.length) {
-        others = others || alike.some((it) => gap(it) > 0 || dayDiff(it.anchor, todayKey()) >= 0);
-        return true;
-      }
+      const [near] = [...fits].sort((a, b) => far(a, x) - far(b, x));
+      if (!near) return true;
+      const mine = fits.filter((it) => it.time === near.time);
       // Sent again after a change on the planner: another way of taking part, an
       // earlier first day, or every day after one shift. The card takes that on and
       // keeps its ticks. It never starts later or runs less often for it, because the
       // days between may hold ticks. The answer says how it runs instead. The old
       // version could add a card twice: both say the new thing, one takes the days.
       const grows = mine.some((it) => covers(it, x)) ? null : mine.find((it) => turn(it) === x.repeat) || mine[0];
-      const cards = mine.map((it) => (says(it) && it !== grows ? it
-        : { ...it, ...(says(it) ? null : { meta: x.meta }), ...(it === grows ? { anchor: x.anchor, repeat: x.repeat } : null) }));
+      const cards = mine.map((it) => {
+        const takes = { ...(says(it) ? null : { meta: x.meta }), ...(it === grows ? { anchor: x.anchor, repeat: x.repeat } : null),
+          // A card that also runs on days outside the plan keeps its minute.
+          ...(it.time !== x.time && (covers(x, it) || turn(it) === x.repeat) ? { time: x.time } : null) };
+        return Object.keys(takes).length ? { ...it, ...takes } : it;
+      });
+      kept.push(...cards);
       if (cards.some((it, i) => it !== mine[i])) {
         deck = deck.map((it) => (mine.includes(it) ? cards[mine.indexOf(it)] : it));
         updated += 1;
@@ -1862,13 +1881,16 @@ export function addItemsToToday(items, startKey = null) {
       met.push({ x, card: cards.find((it) => covers(it, x)) });
       return false;
     });
+    others = deck.filter((it) => !kept.includes(it) && plan.some((x) => alike(it, x))
+      && (gap(it) > 0 || dayDiff(it.anchor, todayKey()) >= 0));
   }
-  // What can be said of all of them in one sentence: how often, and since when.
-  const lag = met.map(({ x, card }) => (card.anchor ? dayDiff(card.anchor, x.anchor) : null));
-  const apart = lag.some((d) => d !== lag[0]);
-  const runs = met.length && !apart && met.every(({ card }) => turn(card) === turn(met[0].card))
-    && (lag[0] !== 0 || met.some(({ x, card }) => turn(card) !== x.repeat))
-    ? { repeat: turn(met[0].card), from: met.map(({ card }) => card.anchor).sort(dayDiff)[0] } : null;
+  // How they run, when that is not what the plan says: in one sentence if it holds
+  // for all of them.
+  const lag = ({ x, card }) => (card.anchor ? dayDiff(card.anchor, x.anchor) : null);
+  const differs = met.some((m) => lag(m) !== 0 || turn(m.card) !== m.x.repeat);
+  const apart = differs && met.some((m) => lag(m) !== lag(met[0]) || turn(m.card) !== turn(met[0].card));
+  const runs = differs && !apart
+    ? { repeat: turn(met[0].card), from: met.map(({ card }) => card.anchor).sort(dayDiff)[0], at: met[0].card.time } : null;
   if (premiumGated() && state.deckItems.length + added.length > FREE_STACK_CAP) {
     raiseFreeCapUpsell(added.length);
     return { upsell: true };

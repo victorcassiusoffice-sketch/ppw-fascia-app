@@ -432,20 +432,91 @@ describe('the same plan, opened again', () => {
     expect(getState().deckItems.map((x) => [x.repeat, x.anchor, x.meta])).toEqual([
       ['daily', '2026-12-23', 'Seated movement'], ['once', '2026-12-25', 'Watch or imagine'],
     ]);
-    expect(screen.getByText('It is on your Stack for Fri 25 Dec, at 10:30. What you added before is still there.')).toBeTruthy();
+    expect(screen.getByText('It is on your Stack for Fri 25 Dec, at 10:30. You also have it every day from Wed 23 Dec, at 10:30.')).toBeTruthy();
   });
 
   it('says that the old day or time stays when a plan is moved', () => {
-    const stays = /What you added before is still there\.$/;
+    const eleven = { ...DAY, i: [{ ...DAY.i[0], h: '11:00' }] };
     take(DAY, 'Add to Wed 23 Dec');
-    expect(screen.queryByText(stays)).toBeNull();
-    take(every('once', '2026-12-25'), 'Add to Fri 25 Dec');
-    expect(screen.getByText(stays)).toBeTruthy();
-    take({ ...DAY, i: [{ ...DAY.i[0], h: '11:00' }] }, 'Add to Wed 23 Dec');
-    expect(screen.getByText(stays)).toBeTruthy();
-    at(2027, 1, 6);                                   // those shifts are long behind
+    expect(screen.queryByText(/still there|also have/)).toBeNull();
+    take(eleven, 'Add to Wed 23 Dec');
+    expect(screen.getByText('It is on your Stack today, at 11:00. You also have it today, at 10:30.')).toBeTruthy();
+    // Moved back again. Nothing is new, and the other time is still named.
+    take(DAY, 'Add to Wed 23 Dec');
+    expect(screen.getByText('Already on your Stack')).toBeTruthy();
+    expect(screen.getByText('You also have it today, at 11:00. Nothing was added twice.')).toBeTruthy();
+    take(every('daily'), 'Add from Wed 23 Dec');
+    expect(screen.getByText('It now matches this plan. You also have it today, at 11:00. Nothing was added twice.')).toBeTruthy();
+    // On two other times or days there is no one card to name.
+    take({ ...eleven, s: '2026-12-25' }, 'Add to Fri 25 Dec');
+    expect(screen.getByText('It is on your Stack for Fri 25 Dec, at 11:00. What you added for other times or days is still there.')).toBeTruthy();
+    // Two that run alike are told apart by their times.
+    setState({ deckItems: [] });
+    take(every('daily'), 'Add from Wed 23 Dec');
+    take({ ...eleven, i: [{ ...eleven.i[0], r: 'daily' }] }, 'Add from Wed 23 Dec');
+    at(2026, 12, 24, 7);
+    take({ ...eleven, i: [{ ...eleven.i[0], r: 'daily' }], s: '2026-12-24' }, 'Add from Thu 24 Dec');
+    expect(screen.getByText('You have it every day from Wed 23 Dec, at 11:00. You also have it every day from Wed 23 Dec, at 10:30. Nothing was added twice.')).toBeTruthy();
+    // A shift that is over is not in anyone's way.
+    setState({ deckItems: [] });
+    take(every('once', '2026-12-24'), 'Add to Thu 24 Dec');
+    at(2027, 1, 6);
     take(every('once', '2027-01-06'), 'Add to Wed 6 Jan');
-    expect(screen.queryByText(stays)).toBeNull();
+    expect(screen.queryByText(/still there|also have/)).toBeNull();
+  });
+
+  // The planner sets the prompts of one break a minute apart, always in the same
+  // order. One prompt more moved the others along, and each came in a second time.
+  describe('with one prompt more or less', () => {
+    const PROMPTS = { move: 'Pause safely and notice one familiar movement', calm: 'Take a quiet moment to notice your surroundings', words: 'I can pause and choose my next step' };
+    const pause = (names, r = 'once', extra = []) => ({ ...DAY, i: [...names.split(' ').map((g, i) => ({ t: PROMPTS[g], k: 'note', h: '12:3' + i, r })), ...extra] });
+    const cards = () => getState().deckItems.map((x) => [x.time, Object.keys(PROMPTS).find((g) => PROMPTS[g] === x.title) || x.title, x.repeat]).sort();
+
+    it('moves the others along instead of adding them again', () => {
+      take(pause('calm words'), 'Add to Wed 23 Dec');
+      const ids = getState().deckItems.map((x) => x.id);
+      take(pause('move calm words'), 'Add to Wed 23 Dec');
+      expect(cards()).toEqual([['12:30', 'move', 'once'], ['12:31', 'calm', 'once'], ['12:32', 'words', 'once']]);
+      expect(getState().deckItems.slice(0, 2).map((x) => x.id)).toEqual(ids);
+      expect(screen.getByText('It is on your Stack today, at 12:30. 2 updated.')).toBeTruthy();
+      take(pause('move calm words'), 'Add to Wed 23 Dec');
+      expect(screen.getByText('Already on your Stack')).toBeTruthy();
+      // One taken off again: the rest close up. Its own card is the person's to delete.
+      take(pause('calm words'), 'Add to Wed 23 Dec');
+      expect(cards()).toEqual([['12:30', 'calm', 'once'], ['12:30', 'move', 'once'], ['12:31', 'words', 'once']]);
+      expect(screen.getByText('They now match this plan. Nothing was added twice.')).toBeTruthy();
+    });
+
+    it('finds a prompt again that was taken off and put back', () => {
+      for (const names of ['move calm words', 'move calm', 'calm', 'calm words']) take(pause(names), 'Add to Wed 23 Dec');
+      expect(cards()).toEqual([['12:30', 'calm', 'once'], ['12:30', 'move', 'once'], ['12:31', 'words', 'once']]);
+    });
+
+    it('does so for a plan that runs, also on a later day', () => {
+      take(pause('calm words', 'daily'), 'Add from Wed 23 Dec');
+      at(2026, 12, 24, 7);
+      take({ ...pause('move calm words', 'daily'), s: '2026-12-24' }, 'Add from Thu 24 Dec');
+      expect(cards()).toEqual([['12:30', 'move', 'daily'], ['12:31', 'calm', 'daily'], ['12:32', 'words', 'daily']]);
+      expect(getState().deckItems.map((x) => x.anchor)).toEqual(['2026-12-23', '2026-12-23', '2026-12-24']);
+    });
+
+    it('leaves a daily card at its minute when one shift has a prompt more', () => {
+      take(pause('calm', 'daily'), 'Add from Wed 23 Dec');
+      for (let i = 0; i < 2; i += 1) take(pause('move calm'), 'Add to Wed 23 Dec');
+      expect(cards()).toEqual([['12:30', 'calm', 'daily'], ['12:30', 'move', 'once']]);
+    });
+
+    it('takes a time the person chose for a time of its own', () => {
+      take(pause('calm'), 'Add to Wed 23 Dec');
+      take({ ...DAY, i: [{ t: PROMPTS.calm, k: 'note', h: '12:35', r: 'once' }] }, 'Add to Wed 23 Dec');
+      expect(cards().map((x) => x[0])).toEqual(['12:30', '12:35']);
+      // So is a time agreed with a clinician. An extra reminder is safer than a missing one.
+      const care = (h) => [{ t: 'Check your personal plan at the agreed time', k: 'note', h, r: 'once' }];
+      setState({ deckItems: [] });
+      take(pause('move', 'once', care('15:00')), 'Add to Wed 23 Dec');
+      take(pause('move', 'once', care('15:05')), 'Add to Wed 23 Dec');
+      expect(cards().map((x) => x[0])).toEqual(['12:30', '15:00', '15:05']);
+    });
   });
 
   it('does not give one first day to cards that began on two', () => {
@@ -454,7 +525,17 @@ describe('the same plan, opened again', () => {
     take(both('Seated movement'), 'Add from Mon 28 Dec');
     expect(screen.getByText('It is on your Stack from Mon 28 Dec, at 11:00. 1 already there, every day from Wed 23 Dec.')).toBeTruthy();
     take(both('Seated movement'), 'Add from Mon 28 Dec');
-    expect(screen.getByText('They start on different days. Nothing was added twice.')).toBeTruthy();
+    expect(screen.getByText('They run on different days. Nothing was added twice.')).toBeTruthy();
+  });
+
+  it('nor one rhythm to cards that run in two', () => {
+    const both = { ...DAY, i: [{ ...DAY.i[0], r: 'weekly' }, { t: 'Notice three sounds', k: 'note', h: '11:00', r: 'weekly' }] };
+    take(both, 'Add from Wed 23 Dec');
+    take(both, 'Add from Wed 23 Dec');
+    expect(screen.getByText('Nothing was added twice.')).toBeTruthy();
+    setState({ deckItems: getState().deckItems.map((x, i) => (i ? x : { ...x, repeat: 'daily' })) });
+    take(both, 'Add from Wed 23 Dec');
+    expect(screen.getByText('They run on different days. Nothing was added twice.')).toBeTruthy();
   });
 
   it('says "it" for one changed card out of two', () => {
